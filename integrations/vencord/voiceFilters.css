@@ -140,3 +140,10 @@
 .flamingo-description strong { font-size:16px; font-weight:500; }
 .flamingo-panel .flamingo-actions button { width:40px; height:40px; color:white; flex-shrink:0; }
 .flamingo-panel .flamingo-actions button:disabled { opacity:.4; cursor:not-allowed; }
+/* Keep the ear visible independently of Discord menu hover styling. */
+.flamingo-panel .flamingo-actions button.flamingo-ear { position:relative; visibility:visible; opacity:.7; color:#fff; border-radius:8px; }
+.flamingo-panel .flamingo-actions button.flamingo-ear:hover,
+.flamingo-panel .flamingo-actions button.flamingo-ear:focus-visible { visibility:visible; opacity:1; color:#fff; background:hsla(0,0%,100%,.1); }
+.flamingo-panel .flamingo-actions button.flamingo-ear svg { display:block; visibility:visible; opacity:1; flex-shrink:0; pointer-events:none; fill:currentColor; }
+.flamingo-panel .flamingo-actions button.flamingo-ear[aria-pressed=true] { background:hsla(0,0%,100%,.08); }
+.flamingo-panel .flamingo-actions button.flamingo-ear:disabled { opacity:.4; }
