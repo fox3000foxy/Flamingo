@@ -11,15 +11,9 @@ function restore() {
     marked = original = undefined;
 }
 function update() {
-    const buttons = document.querySelectorAll('[class*="panels_"] button, [class*="panels_"] [role="button"]');
-    const button = Array.from(buttons).find(button => {
-        const label = [button.getAttribute("aria-label"), button.getAttribute("title")].filter(Boolean).join(" ");
-        return /^(?:mute|unmute|(?:dés)?activer le micro|couper le micro|réactiver le micro|microphone|mettre le micro)/i.test(label)
-            && !/casque|deafen|assourdir|headphone|haut-parleur|son du/i.test(label)
-            && !!button.querySelector("svg:not([data-flamingo-sparkle])");
-    });
+    const button = document.querySelector('[class*="sidebar_"] section [class^="buttons_"] > div:first-child > button[class*="audioButtonWithMenu"]');
     const target = button?.querySelector<SVGSVGElement>("svg:not([data-flamingo-sparkle])");
-    const isMuted = /^(?:unmute|réactiver|activer le micro)/i.test(button?.getAttribute("aria-label") || button?.getAttribute("title") || "");
+    const isMuted = /^(?:unmute|réactiver|activer le micro)/i.test(button?.getAttribute("aria-label") || button?.getAttribute("title") || "") || button?.getAttribute("aria-pressed") === "true" || Array.from(button?.classList ?? []).some(c => c.startsWith("disabled_"));
     if (marked && (!active || original !== target || muted !== isMuted || !marked.isConnected)) restore();
     if (!active || !target || marked) return;
     original = target;
@@ -43,7 +37,7 @@ export function setToolbarFilterActive(value: boolean) { active = value; update(
 export function startToolbarIcon() {
     update();
     observer = new MutationObserver(update);
-    observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["aria-label","title"] });
+    observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["aria-label","title","aria-pressed","class"] });
 }
 export function stopToolbarIcon() {
     observer?.disconnect();
