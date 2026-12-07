@@ -15,7 +15,7 @@ function TestPanel() {
     async function test() {
         setBusy(true);
         try {
-            await Native().initialize();
+            await Native().initialize(settings.store.threads);
             const t = performance.now();
             for (let i = 0; i < 32; i++) await Native().processAudio(new Float32Array(480));
             setStatus("Native engine OK: " + Math.round(performance.now() - t) + " ms / 320 ms silence");
@@ -32,6 +32,7 @@ function DiagnosticsPanel() {
     }}>Copy microphone menu diagnostic</Button><Button onClick={async()=>{try {await navigator.clipboard.writeText(inspectVoiceBridge());setStatus("Voice bridge diagnostic copied.");}catch(e){setStatus(String(e));}}}>Copy native voice bridge diagnostic</Button><p>{status}</p></div>;
 }
 const settings = definePluginSettings({
+    threads: { type: OptionType.SLIDER, description: "ONNX threads per session (ASR and vocoder run concurrently). Changing this restarts the native engine.", default: 2, markers: [1,2,3,4,5,6,7,8], stickToMarkers: true, onChange: async (n: number) => { stopMonitor(); await Native().stopEngine(); await Native().initialize(n); } },
     diagnostics: { type: OptionType.COMPONENT, description: "Find current microphone menu", component: DiagnosticsPanel },
     nativeTest: { type: OptionType.COMPONENT, description: "Test local Skye engine", component: TestPanel }
 });
@@ -40,6 +41,6 @@ export default definePlugin({
     description: "Experimental local restoration of Discord voice filters.",
     authors: [{ name: "fox3000foxy", id: 724847846897221642n }],
     settings,
-    start() { startDiagnostics(); startMicrophoneMenu(); startToolbarIcon(); void Native()?.initialize().catch(e => console.error("Flamingo preload", e)); },
+    start() { startDiagnostics(); startMicrophoneMenu(); startToolbarIcon(); void Native()?.initialize(settings.store.threads).catch(e => console.error("Flamingo preload", e)); },
     stop() { stopMonitor(); stopToolbarIcon(); stopMicrophoneMenu(); stopDiagnostics(); void Native()?.stopEngine().catch(() => {}); }
 });

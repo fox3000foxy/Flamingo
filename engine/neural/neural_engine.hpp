@@ -4,6 +4,7 @@
 #include <filesystem>
 #include <deque>
 #include <future>
+#include <cstdlib>
 namespace flamingo {
 struct NeuralModels {
  Ort::Env env{ORT_LOGGING_LEVEL_WARNING,"flamingo"};
@@ -11,7 +12,8 @@ struct NeuralModels {
  Ort::MemoryInfo mem=Ort::MemoryInfo::CreateCpu(OrtArenaAllocator,OrtMemTypeDefault);
  Ort::Session asr{nullptr},pitch{nullptr},energy{nullptr},voc{nullptr};
  explicit NeuralModels(const std::filesystem::path& dir){
-  options.SetIntraOpNumThreads(2);options.SetInterOpNumThreads(1);
+  int threads=2; if(const char* value=std::getenv("FLAMINGO_THREADS")) { int n=std::atoi(value); if(n>=1 && n<=8) threads=n; }
+  options.SetIntraOpNumThreads(threads);options.SetInterOpNumThreads(1);
   options.AddConfigEntry("session.intra_op.allow_spinning","0"); options.AddConfigEntry("session.inter_op.allow_spinning","0");
   asr=Ort::Session(env,(dir/"asr_large.onnx").c_str(),options);
   pitch=Ort::Session(env,(dir/"pitch_small_3.onnx").c_str(),options);

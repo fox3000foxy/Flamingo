@@ -16,9 +16,11 @@ function shutdown(error = new Error("Flamingo stopped")) {
     if (pending) { clearTimeout(pending.timer); pending.reject(error); pending = undefined; }
     old?.kill();
 }
-export function initialize(event: IpcMainInvokeEvent) {
+export function initialize(event: IpcMainInvokeEvent, threads?: number) {
     if (owner !== undefined && owner !== event.sender.id) throw Error("Flamingo already in use");
     if (ready) return ready;
+    const n = threads ?? 2;
+    if (!Number.isInteger(n) || n < 1 || n > 8) throw Error("Invalid thread count");
     owner = event.sender.id;
     const ticket = epoch;
     event.sender.once("destroyed", () => { if(ticket === epoch) shutdown(); });
@@ -28,7 +30,7 @@ export function initialize(event: IpcMainInvokeEvent) {
         await installModels(root); await installAuxiliary(root);
         if(ticket !== epoch || event.sender.isDestroyed()) throw Error("Startup cancelled");
         return new Promise<boolean>((resolve,reject) => {
-            const w = child = spawn(join(runtime, process.platform === "win32" ? "flamingo-server.exe" : "flamingo-server"), [root], {cwd:runtime, windowsHide:true});
+            const w = child = spawn(join(runtime, process.platform === "win32" ? "flamingo-server.exe" : "flamingo-server"), [root], {cwd:runtime, windowsHide:true, env:{...process.env, FLAMINGO_THREADS:String(n)}});
             let initialized = false;
             const timer = setTimeout(()=>fail(Error("Flamingo startup timeout")),120000);
             function fail(e:Error) { clearTimeout(timer); reject(e); if(child===w) shutdown(e); }
