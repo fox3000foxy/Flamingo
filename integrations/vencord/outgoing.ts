@@ -2,7 +2,7 @@ import { PluginNative } from "@utils/types";
 import { stopMonitor } from "./monitor";
 
 const native = () => VencordNative.pluginHelpers.Flamingo as PluginNative<typeof import("./native")>;
-const supported = new Set(["skye","cave","megaphone","space_bunny","robot","deepfried","villain","ghost","tunes"]);
+const supported = new Set(["skye","cave","megaphone","space_bunny","robot","deepfried","villain","ghost","tunes","harper","sebastien","axel","quinn","justus","solara"]);
 let effect: string | null = null;
 let original: typeof navigator.mediaDevices.getUserMedia | undefined;
 let installed: typeof navigator.mediaDevices.getUserMedia | undefined;

@@ -29,10 +29,10 @@ int main(int argc,char** argv) {
  while(std::fread(&count,4,1,stdin)==1){
   if(count==0)break;
   unsigned effect=count>>24; count &= 0xffffff;
-  if(effect>8)break;
+  if(effect>14)break;
   if(effect!=last){
    flamingo_destroy(dsp);dsp=nullptr;last=effect;
-   const char* names[]={"skye","cave","megaphone","space-bunny","robot","deepfried","villain","ghost","tunes"};
+   const char* names[]={"skye","cave","megaphone","space-bunny","robot","deepfried","villain","ghost","tunes","harper","sebastien","axel","quinn","justus","solara"};
    std::vector<std::string> files;
    if(effect>=3 && effect<=6){
     for(auto name:{"native-fft-forward.bin","native-analysis.bin","native-overlap.bin","native-rings.bin"})files.push_back((root/"dsp"/name).string());
@@ -42,7 +42,12 @@ int main(int argc,char** argv) {
    if(effect==7)files.push_back((root/"dsp"/"tables.bin").string());
    if(effect==8)for(auto name:{"native-tables.bin","native-filter.bin"})files.push_back((root/"dsp"/name).string());
    std::vector<const char*> args;for(auto& file:files)args.push_back(file.c_str());
-   if(effect)dsp=flamingo_create(names[effect],args.data(),args.size());
+   if(effect>=9){
+    const char* vectors[]={"vector_01.f32","vector_02.f32","vector_03.f32","vector_04.f32","vector_06.f32","vector_07.f32"};
+    auto embedding=(root/vectors[effect-9]).string();
+    const char* neuralPaths[]={a.c_str(),embedding.c_str(),c.c_str()};
+    dsp=flamingo_create(names[effect],neuralPaths,3);
+   } else if(effect)dsp=flamingo_create(names[effect],args.data(),args.size());
   }
   auto* active=effect?dsp:session; if(!active)break;
   if(count>pcm.size() || count%480 || std::fread(pcm.data(),4,count,stdin)!=count)break;
