@@ -42,12 +42,12 @@ export function VoiceFilters() {
                 {v.preview && <button aria-label={"Preview "+v.name} onClick={()=>preview(v.id,v.preview!)} className={"flamingo-preview"+(playing===v.id?" playing":"")}>{playing===v.id?"■":"▶"}</button>}
             </div>)}
         </div>
-        {selected && <div className="flamingo-active" style={{backgroundColor: voices.find(v=>v.id===selected)?.baseColor, backgroundImage: voices.find(v=>v.id===selected)?.splashGradient}}>
-            <img src={voices.find(v=>v.id===selected)?.icon} alt="" />
-            <div><small>Voice Filter · Preview</small><strong>{selected==="villain"?"Cyber Boss":voices.find(v=>v.id===selected)?.name}</strong></div>
+        {selected && <div className="flamingo-active"><div className="flamingo-bg flamingo-highlight"/><div className="flamingo-bg" style={{backgroundColor: voices.find(v=>v.id===selected)?.baseColor, backgroundImage: voices.find(v=>v.id===selected)?.splashGradient}}/>
+            <div className="flamingo-portrait"><img src={voices.find(v=>v.id===selected)?.icon} alt="" /></div>
+            <div className="flamingo-description-wrap"><div className="flamingo-description"><small>Voice Filter · Preview</small><strong>{selected==="villain"?"Cyber Boss":voices.find(v=>v.id===selected)?.name}</strong></div></div><div className="flamingo-actions">
             <button aria-label={monitoring?"Stop listening":"Listen to converted voice (Skye test)"} title="Experimental local playback · Skye only · use headphones" disabled={starting || selected !== "skye"} aria-pressed={monitoring} onClick={async()=>{if(monitoring){stopMonitor();setMonitoring(false);return;}setStarting(true);try{await startMonitor();setMonitoring(true);}catch(e){setError(String(e));}finally{setStarting(false);}}}><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">{earPaths[monitoring?1:0].map(d=><path key={d} d={d}/>)}</svg></button>
             <button aria-label="Remove filter" onClick={()=>select(null)}><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fillRule="evenodd" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20ZM8.7 7.3 12 10.6l3.3-3.3 1.4 1.4-3.3 3.3 3.3 3.3-1.4 1.4-3.3-3.3-3.3 3.3-1.4-1.4 3.3-3.3-3.3-3.3 1.4-1.4Z" clipRule="evenodd"/></svg></button>
-        </div>}
+        </div></div>}
         {error && <p>{error}</p>}
     </section>;
 }
