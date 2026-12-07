@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Explicit installer; run in Node, never in the renderer.
 const fs=require('node:fs/promises'),path=require('node:path'),crypto=require('node:crypto'),zlib=require('node:zlib');
-const version='v0.1.1';
+const version='v0.1.2';
 async function install(root){
  const os={win32:'win',linux:'linux',darwin:'osx'}[process.platform];
  if(!os||!['x64','arm64'].includes(process.arch)||os==='win'&&process.arch!=='x64')throw Error('Unsupported platform');
  const name='flamingo-'+os+'-'+process.arch+'.zip',base='https://github.com/fox3000foxy/Flamingo/releases/download/'+version+'/';
  async function get(file){const r=await fetch(base+file,{signal:AbortSignal.timeout(120000)});if(!r.ok)throw Error('Download '+file+': '+r.status);return Buffer.from(await r.arrayBuffer())}
- const target=path.join(root,version);
- try { await fs.access(path.join(target,'flamingo.node')); await fs.access(path.join(target,'worker.cjs')); return target; } catch {}
+ const target=path.join(root,version), exe=process.platform==='win32'?'flamingo-server.exe':'flamingo-server';
+ try { await fs.access(path.join(target,exe)); return target; } catch {}
  const sums=(await get('SHA256SUMS')).toString('utf8');
  const expected=sums.split(/\r?\n/).map(x=>x.trim().split(/\s+/)).find(x=>x[1]===name)?.[0];
  const zip=await get(name);
@@ -24,14 +24,15 @@ async function install(root){
    if(zip.readUInt32LE(pos)!==0x02014b50)throw Error('Invalid central directory');
    const method=zip.readUInt16LE(pos+10),size=zip.readUInt32LE(pos+20),raw=zip.readUInt32LE(pos+24),n=zip.readUInt16LE(pos+28),extra=zip.readUInt16LE(pos+30),comment=zip.readUInt16LE(pos+32),off=zip.readUInt32LE(pos+42);
    const file=zip.toString('utf8',pos+46,pos+46+n);pos+=46+n+extra+comment;
-   if(!/^(flamingo\.node|worker\.cjs|(?:lib)?onnxruntime[\w.\-]*\.(?:dll|so(?:\.\d+)*|dylib))$/.test(file))continue;
+   if(!/^(flamingo-server(?:\.exe)?|flamingo\.node|worker\.cjs|(?:lib)?onnxruntime[\w.\-]*\.(?:dll|so(?:\.\d+)*|dylib))$/.test(file))continue;
    if(files.has(file)||raw>100*1024*1024||zip.readUInt32LE(off)!==0x04034b50)throw Error('Invalid runtime entry');
    const start=off+30+zip.readUInt16LE(off+26)+zip.readUInt16LE(off+28),data=zip.subarray(start,start+size);
    const out=method===0?data:method===8?zlib.inflateRawSync(data,{maxOutputLength:100*1024*1024}):null;
    if(!out||out.length!==raw)throw Error('Invalid compressed entry');
    await fs.writeFile(path.join(stage,file),out,{flag:'wx'});files.add(file);
   }
-  if(!files.has('flamingo.node')||!files.has('worker.cjs'))throw Error('Incomplete package');
+  if(!files.has(exe))throw Error('Incomplete package');
+  if(process.platform!=='win32')await fs.chmod(path.join(stage,exe),0o755);
   await fs.rename(stage,target);return target;
  }finally{await fs.rm(stage,{recursive:true,force:true})}
 }
@@ -58,7 +59,8 @@ async function installModels(root) {
    if(!response.ok||!response.body)throw Error('Discord CDN '+name+': '+response.status);
    await require('node:stream/promises').pipeline(require('node:stream').Readable.fromWeb(response.body),require('node:fs').createWriteStream(stage,{flags:'wx'}));
    if(await digest(stage)!==expected)throw Error('ONNX checksum mismatch: '+name);
-   await fs.rename(stage,target);
+   if(process.platform!=='win32')await fs.chmod(path.join(stage,exe),0o755);
+  await fs.rename(stage,target);
   }finally{await fs.rm(stage,{force:true});}
  }
 }
@@ -84,7 +86,8 @@ async function installAuxiliary(root){
   const data=Buffer.from(await response.arrayBuffer());
   if(crypto.createHash('sha256').update(data).digest('hex')!==expected)throw Error('Asset checksum mismatch: '+name);
   const stage=target+'.'+crypto.randomUUID()+'.part';
-  try{await fs.writeFile(stage,data,{flag:'wx'});await fs.rename(stage,target);}finally{await fs.rm(stage,{force:true});}
+  try{await fs.writeFile(stage,data,{flag:'wx'});if(process.platform!=='win32')await fs.chmod(path.join(stage,exe),0o755);
+  await fs.rename(stage,target);}finally{await fs.rm(stage,{force:true});}
  }
 }
 module.exports={install,installModels,installAuxiliary};

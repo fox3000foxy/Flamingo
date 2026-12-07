@@ -1,106 +1,72 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { app, utilityProcess } from "electron";
-import { access, writeFile } from "node:fs/promises";
-import { join } from "node:path";
-import type { UtilityProcess } from "electron";
+import { app } from "electron";
 import type { IpcMainInvokeEvent } from "electron";
-
-// Bundled by esbuild into the Electron main process.
-const { install, installModels, installAuxiliary } = require("./download.cjs") as { install(root: string): Promise<string>; installModels(root: string): Promise<void>; installAuxiliary(root: string): Promise<void> };
-let installation: Promise<string> | undefined;
-let worker: UtilityProcess | undefined;
+import { spawn, ChildProcessWithoutNullStreams } from "node:child_process";
+import { join } from "node:path";
+const { install, installModels, installAuxiliary } = require("./download.cjs");
+let child: ChildProcessWithoutNullStreams | undefined;
+let ready: Promise<boolean> | undefined;
 let owner: number | undefined;
-let next = 0;
-let ready: Promise<any> | undefined;
 let epoch = 0;
-const pending = new Map<number, { resolve: (value: any) => void; reject: (error: Error) => void }>();
+let buffer = Buffer.alloc(0);
+let pending: {count:number; resolve:(v:Float32Array)=>void; reject:(e:Error)=>void; timer:ReturnType<typeof setTimeout>} | undefined;
 function shutdown(error = new Error("Flamingo stopped")) {
-    epoch++; ready = undefined;
-    const old = worker;
-    worker = undefined; owner = undefined;
-    for (const p of pending.values()) p.reject(error);
-    pending.clear();
+    epoch++; ready = undefined; owner = undefined;
+    const old = child; child = undefined; buffer = Buffer.alloc(0);
+    if (pending) { clearTimeout(pending.timer); pending.reject(error); pending = undefined; }
     old?.kill();
 }
-async function request(event: IpcMainInvokeEvent, op: string, pcm?: Float32Array): Promise<any> {
+export function initialize(event: IpcMainInvokeEvent) {
+    if (owner !== undefined && owner !== event.sender.id) throw Error("Flamingo already in use");
+    if (ready) return ready;
+    owner = event.sender.id;
     const ticket = epoch;
-    if (owner !== undefined && owner !== event.sender.id) throw new Error("Flamingo already in use");
-    if (!worker) {
+    event.sender.once("destroyed", () => { if(ticket === epoch) shutdown(); });
+    const task = (async () => {
         const root = join(app.getPath("userData"), "flamingo");
-        const runtime = await (installation ??= install(root).then(async runtime => { await installModels(root); await installAuxiliary(root); return runtime; }).finally(() => { installation = undefined; }));
-        if (ticket !== epoch || event.sender.isDestroyed()) throw new Error("Flamingo startup cancelled");
-        if (owner !== undefined && owner !== event.sender.id) throw new Error("Flamingo already in use");
-        if (!worker) {
-        for (const asset of ["onnx", "vector_05.f32", "resampler-tables.bin"]) {
-            try { await access(join(root, asset)); }
-            catch { throw new Error("Native runtime installed; missing Skye asset: " + asset); }
-        }
-        if (worker) return request(event, op, pcm);
-        const entry = join(runtime, "isolated-engine.cjs");
-        await writeFile(entry, `
-const { join } = require("node:path");
-const port = process.parentPort;
-const root = process.argv[2];
-let engine, session;
-function mark(stage) { port.postMessage({stage}); }
-port.on("message", ({data: {id, op, pcm}}) => {
- let stage = "load addon";
- try {
-  if (op === "init") {
-   mark("load addon");
-   engine ??= require(join(__dirname, "flamingo.node"));
-   stage = "create Skye session";
-   mark(stage);
-   if (session) engine.close(session);
-   session = engine.create("skye", [join(root,"onnx"),join(root,"vector_05.f32"),join(root,"resampler-tables.bin")]);
-   port.postMessage({id,result:true});
-  } else if (op === "process") {
-   stage = "process audio";
-   if (!session) throw Error("No session");
-   for (let offset=0; offset<pcm.length; offset+=480) engine.process(session,pcm.subarray(offset,offset+480));
-   port.postMessage({id,result:pcm});
-  }
- } catch(e) { port.postMessage({id,error:stage+": "+String(e)}); }
-});
-`);
-        if (worker) return request(event, op, pcm);
-        if (ticket !== epoch || event.sender.isDestroyed()) throw new Error("Flamingo startup cancelled");
-        const w = worker = utilityProcess.fork(entry, [root], { serviceName: "Flamingo native engine" });
-        owner = event.sender.id;
-        let stage = "startup";
-        w.on("message", ({ id, result, error, stage: reportedStage }) => {
-            if (reportedStage) { stage = reportedStage; return; }
-            const p = pending.get(id); if (!p) return;
-            pending.delete(id);
-            if (error) p.reject(new Error(error)); else p.resolve(result);
+        const runtime = await install(root);
+        await installModels(root); await installAuxiliary(root);
+        if(ticket !== epoch || event.sender.isDestroyed()) throw Error("Startup cancelled");
+        return new Promise<boolean>((resolve,reject) => {
+            const w = child = spawn(join(runtime, process.platform === "win32" ? "flamingo-server.exe" : "flamingo-server"), [root], {cwd:runtime, windowsHide:true});
+            let initialized = false;
+            const timer = setTimeout(()=>fail(Error("Flamingo startup timeout")),120000);
+            function fail(e:Error) { clearTimeout(timer); reject(e); if(child===w) shutdown(e); }
+            w.on("error",fail); w.stdin.on("error",fail);
+            w.on("exit",code=>fail(Error("Flamingo server exited: "+code)));
+            w.stderr.on("data",data=>console.error("Flamingo:",String(data)));
+            w.stdout.on("data",(data:Buffer)=>{
+                if(child!==w)return;
+                buffer=Buffer.concat([buffer,data]);
+                if(!initialized){
+                    if(buffer.length<4)return;
+                    if(buffer.subarray(0,4).toString()!=="FLM1"){fail(Error("Invalid Flamingo handshake"));return;}
+                    buffer=buffer.subarray(4); initialized=true;clearTimeout(timer);resolve(true);
+                }
+                if(buffer.length<8)return;
+                const count=buffer.readUInt32LE(0);
+                if(!pending || count!==pending.count){fail(Error("Invalid Flamingo response"));return;}
+                if(buffer.length<8+count*4)return;
+                const pcm=new Float32Array(count);
+                Buffer.from(pcm.buffer).set(buffer.subarray(8,8+count*4));
+                buffer=buffer.subarray(8+count*4);
+                const p=pending;pending=undefined;clearTimeout(p.timer);p.resolve(pcm);
+            });
         });
-        
-        w.on("exit", code => { if (worker === w) shutdown(new Error("Flamingo isolated process exited at " + stage + ": " + code)); });
-        event.sender.once("destroyed", () => { if (worker === w) shutdown(); });
-    }
-    }
-    if (pending.size >= 32) throw new Error("Flamingo queue full");
-    const id = ++next;
-    return new Promise((resolve, reject) => {
-        pending.set(id, { resolve, reject });
-        try { worker!.postMessage({ id, op, pcm }); }
-        catch (e) { pending.delete(id); reject(e); }
+    })();
+    ready=task;
+    void task.catch(e=>{if(ticket===epoch)shutdown(e instanceof Error?e:Error(String(e)));});
+    return task;
+}
+export async function processAudio(event:IpcMainInvokeEvent,pcm:Float32Array) {
+    if(!(pcm instanceof Float32Array)||pcm.length<480||pcm.length>7680||pcm.length%480)throw Error("Expected 1–16 blocks of 480 float32 samples");
+    if(owner!==event.sender.id||!ready)throw Error("Initialize Flamingo first");
+    await ready;
+    if(!child||owner!==event.sender.id||pending)throw Error("Flamingo unavailable or busy");
+    const frame=Buffer.alloc(4+pcm.byteLength);frame.writeUInt32LE(pcm.length);Buffer.from(pcm.buffer,pcm.byteOffset,pcm.byteLength).copy(frame,4);
+    return new Promise<Float32Array>((resolve,reject)=>{
+        pending={count:pcm.length,resolve,reject,timer:setTimeout(()=>shutdown(Error("Flamingo audio timeout")),15000)};
+        child!.stdin.write(frame,e=>{if(e)shutdown(e);});
     });
 }
-export function initialize(event: IpcMainInvokeEvent) {
-    if (owner !== undefined && owner !== event.sender.id) throw new Error("Flamingo already in use");
-    if (!ready) {
-        const task = request(event, "init");
-        ready = task;
-        void task.catch(() => { if (ready === task) ready = undefined; });
-    }
-    return ready;
-}
-export function processAudio(event: IpcMainInvokeEvent, pcm: Float32Array) {
-    if (!(pcm instanceof Float32Array) || pcm.length < 480 || pcm.length > 7680 || pcm.length % 480 !== 0) throw new Error("Expected 1–16 blocks of 480 float32 samples");
-    if (!worker || owner !== event.sender.id) throw new Error("Initialize Flamingo first");
-    return request(event, "process", pcm);
-}
-export function stopEngine(event: IpcMainInvokeEvent) {
-    if (owner === undefined || owner === event.sender.id) shutdown();
-}
+export function stopEngine(event:IpcMainInvokeEvent){if(owner===event.sender.id)shutdown();}
