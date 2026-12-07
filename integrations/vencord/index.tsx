@@ -34,7 +34,7 @@ function DiagnosticsPanel() {
 }
 const settings = definePluginSettings({
     backend: { type: OptionType.SELECT, description: "Voice conversion engine. MeanVC2 is experimental, Linux only, and supports neural voices; DSP filters require Native.", options: [{label:"Native Flamingo",value:"native",default:true},{label:"MeanVC2 (experimental Linux)",value:"meanvc2"}], onChange: async () => { stopMonitor(); await Native().stopEngine(); await Native().initialize(settings.store.backend === "meanvc2" ? 1 : settings.store.threads, settings.store.backend); } },
-    threads: { type: OptionType.SLIDER, description: "Native Flamingo ONNX threads. MeanVC2 currently uses one CPU thread for best measured throughput.", default: 2, markers: [1,2,3,4,5,6,7,8], stickToMarkers: true, onChange: async (n: number) => { stopMonitor(); await Native().stopEngine(); await Native().initialize(n); } },
+    threads: { type: OptionType.SLIDER, description: "Native Flamingo ONNX threads. MeanVC2 currently uses one CPU thread for best measured throughput.", default: 2, markers: [1,2,3,4,5,6,7,8], stickToMarkers: true, onChange: async (n: number) => { stopMonitor(); await Native().stopEngine(); await Native().initialize(settings.store.backend === "meanvc2" ? 1 : n, settings.store.backend); } },
     diagnostics: { type: OptionType.COMPONENT, description: "Find current microphone menu", component: DiagnosticsPanel },
     nativeTest: { type: OptionType.COMPONENT, description: "Test local Skye engine", component: TestPanel }
 });
