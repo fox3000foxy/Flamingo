@@ -5,6 +5,7 @@ import { Button } from "@components/Button";
 import { startDiagnostics, stopDiagnostics, inspectMicrophone, inspectVoiceBridge } from "./diagnostics";
 import { startMicrophoneMenu, stopMicrophoneMenu } from "./microphoneMenu";
 import { startToolbarIcon, stopToolbarIcon } from "./toolbarIcon";
+import { startOutgoing, stopOutgoing } from "./outgoing";
 import { stopMonitor } from "./monitor";
 import { useState } from "@webpack/common";
 
@@ -50,8 +51,13 @@ export default definePlugin({
                 match: /\[(\i\.Ku)\.NATIVE,\1\.WEBRTC\]/,
                 replace: "[$1.WEBRTC,$1.NATIVE]"
             }
+        },
+        {
+            find: "getSupportedSecureFramesProtocolVersion called before DAVE was initialized",
+            predicate: () => settings.store.browserVoice,
+            replacement: { match: /if\(!\i\.fetchDave\)/, replace: "if(false)" }
         }
     ],
-    start() { startDiagnostics(); startMicrophoneMenu(); startToolbarIcon(); void Native()?.initialize(settings.store.threads).catch(e => console.error("Flamingo preload", e)); },
-    stop() { stopMonitor(); stopToolbarIcon(); stopMicrophoneMenu(); stopDiagnostics(); void Native()?.stopEngine().catch(() => {}); }
+    start() { if (settings.store.browserVoice) startOutgoing(); startDiagnostics(); startMicrophoneMenu(); startToolbarIcon(); void Native()?.initialize(settings.store.threads).catch(e => console.error("Flamingo preload", e)); },
+    stop() { stopOutgoing(); stopMonitor(); stopToolbarIcon(); stopMicrophoneMenu(); stopDiagnostics(); void Native()?.stopEngine().catch(() => {}); }
 });
