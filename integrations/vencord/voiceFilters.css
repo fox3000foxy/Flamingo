@@ -147,3 +147,10 @@
 .flamingo-panel .flamingo-actions button.flamingo-ear svg { display:block; visibility:visible; opacity:1; flex-shrink:0; pointer-events:none; fill:currentColor; }
 .flamingo-panel .flamingo-actions button.flamingo-ear[aria-pressed=true] { background:hsla(0,0%,100%,.08); }
 .flamingo-panel .flamingo-actions button.flamingo-ear:disabled { opacity:.4; }
+
+/* Keep the remove icon above the active filter background, including on hover. */
+.flamingo-panel .flamingo-actions { position:relative; z-index:1; }
+.flamingo-panel .flamingo-actions button.flamingo-remove { position:relative; visibility:visible; opacity:.7; color:#fff; }
+.flamingo-panel .flamingo-actions button.flamingo-remove:hover,
+.flamingo-panel .flamingo-actions button.flamingo-remove:focus-visible { visibility:visible; opacity:1; color:#fff; background:hsla(0,0%,100%,.1); }
+.flamingo-panel .flamingo-actions button.flamingo-remove svg { display:block; visibility:visible; opacity:1; flex-shrink:0; pointer-events:none; fill:currentColor; }
