@@ -4,7 +4,6 @@ import definePlugin, { OptionType, PluginNative } from "@utils/types";
 import { Button } from "@components/Button";
 import { startDiagnostics, stopDiagnostics, inspectMicrophone, inspectVoiceBridge } from "./diagnostics";
 import { startMicrophoneMenu, stopMicrophoneMenu } from "./microphoneMenu";
-import { VoiceFilters } from "./VoiceFilters";
 import { useState } from "@webpack/common";
 
 const Native = () => VencordNative.pluginHelpers.Flamingo as PluginNative<typeof import("./native")>;
@@ -31,7 +30,6 @@ function DiagnosticsPanel() {
     }}>Copy microphone menu diagnostic</Button><Button onClick={async()=>{try {await navigator.clipboard.writeText(inspectVoiceBridge());setStatus("Voice bridge diagnostic copied.");}catch(e){setStatus(String(e));}}}>Copy native voice bridge diagnostic</Button><p>{status}</p></div>;
 }
 const settings = definePluginSettings({
-    interfacePreview: { type: OptionType.COMPONENT, description: "Historical voice filter interface preview", component: VoiceFilters },
     diagnostics: { type: OptionType.COMPONENT, description: "Find current microphone menu", component: DiagnosticsPanel },
     nativeTest: { type: OptionType.COMPONENT, description: "Test local Skye engine", component: TestPanel }
 });
