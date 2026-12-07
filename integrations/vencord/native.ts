@@ -59,12 +59,13 @@ export function initialize(event: IpcMainInvokeEvent) {
     void task.catch(e=>{if(ticket===epoch)shutdown(e instanceof Error?e:Error(String(e)));});
     return task;
 }
-export async function processAudio(event:IpcMainInvokeEvent,pcm:Float32Array) {
+export async function processAudio(event:IpcMainInvokeEvent,pcm:Float32Array, effect = "skye") {
     if(!(pcm instanceof Float32Array)||pcm.length<480||pcm.length>7680||pcm.length%480)throw Error("Expected 1–16 blocks of 480 float32 samples");
     if(owner!==event.sender.id||!ready)throw Error("Initialize Flamingo first");
     await ready;
     if(!child||owner!==event.sender.id||pending)throw Error("Flamingo unavailable or busy");
-    const frame=Buffer.alloc(4+pcm.byteLength);frame.writeUInt32LE(pcm.length);Buffer.from(pcm.buffer,pcm.byteOffset,pcm.byteLength).copy(frame,4);
+    const id = ["skye","cave","megaphone"].indexOf(effect); if(id<0)throw Error("Unsupported filter");
+    const frame=Buffer.alloc(4+pcm.byteLength);frame.writeUInt32LE(pcm.length | (id << 24));Buffer.from(pcm.buffer,pcm.byteOffset,pcm.byteLength).copy(frame,4);
     return new Promise<{pcm:Float32Array; nativeMs:number}>((resolve,reject)=>{
         pending={count:pcm.length,resolve,reject,timer:setTimeout(()=>shutdown(Error("Flamingo audio timeout")),15000)};
         child!.stdin.write(frame,e=>{if(e)shutdown(e);});

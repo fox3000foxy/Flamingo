@@ -23,17 +23,23 @@ int main(int argc,char** argv) {
  if(!session){std::fprintf(stderr,"Session initialization failed\n");return 3;}
  std::fwrite("FLM1",1,4,stdout);std::fflush(stdout);
  std::array<float,7680> pcm{};
+ flamingo_session* dsp=nullptr; unsigned last=0;
  unsigned count;
  while(std::fread(&count,4,1,stdin)==1){
   if(count==0)break;
+  unsigned effect=count>>24; count &= 0xffffff;
+  if(effect>2)break;
+  if(effect!=last){flamingo_destroy(dsp);dsp=nullptr;last=effect;if(effect)dsp=flamingo_create(effect==1?"cave":"megaphone",nullptr,0);}
+  auto* active=effect?dsp:session; if(!active)break;
   if(count>pcm.size() || count%480 || std::fread(pcm.data(),4,count,stdin)!=count)break;
   auto t=std::chrono::steady_clock::now();
   bool ok=true;
-  for(unsigned i=0;i<count;i+=480)if(flamingo_process(session,pcm.data()+i,480)!=0){ok=false;break;}
+  for(unsigned i=0;i<count;i+=480)if(flamingo_process(active,pcm.data()+i,480)!=0){ok=false;break;}
   if(!ok)break;
   float ms=std::chrono::duration<float,std::milli>(std::chrono::steady_clock::now()-t).count();
   if(std::fwrite(&count,4,1,stdout)!=1 || std::fwrite(&ms,4,1,stdout)!=1 || std::fwrite(pcm.data(),4,count,stdout)!=count || std::fflush(stdout)!=0)break;
  }
+ flamingo_destroy(dsp);
  flamingo_destroy(session);
  return 0;
 }

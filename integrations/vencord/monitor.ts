@@ -4,7 +4,7 @@ let generation = 0;
 let cleanup: (() => void) | undefined;
 let inFlight: Promise<unknown> = Promise.resolve();
 export function stopMonitor() { generation++; cleanup?.(); cleanup = undefined; }
-export async function startMonitor(onStopped: (error?: string) => void) {
+export async function startMonitor(effect: string, onStopped: (error?: string) => void) {
     stopMonitor();
     const token = generation;
     const ctx = new AudioContext({sampleRate:48000});
@@ -41,7 +41,7 @@ export async function startMonitor(onStopped: (error?: string) => void) {
                 while (!closed && input.length >= 480) {
                     const count = Math.min(7680, Math.floor(input.length / 480) * 480);
                     const t = performance.now();
-                    const task = native().processAudio(Float32Array.from(input.splice(0,count)));
+                    const task = native().processAudio(Float32Array.from(input.splice(0,count)), effect);
                     inFlight = task;
                     const result = await task;
                     elapsed += performance.now() - t; processed += count; nativeMs += result.nativeMs;
