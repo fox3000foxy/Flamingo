@@ -36,7 +36,7 @@ export function VoiceFilters() {
                 {v.preview && <button aria-label={"Preview "+v.name} onClick={()=>preview(v.id,v.preview!)} className={"flamingo-preview"+(playing===v.id?" playing":"")}>{playing===v.id?"■":"▶"}</button>}
             </div>)}
         </div>
-        {selected && <div className="flamingo-active" style={{background: `linear-gradient(100deg, ${voices.find(v=>v.id===selected)?.colors[1]}99, #24152b)`}}>
+        {selected && <div className="flamingo-active" style={{backgroundColor: voices.find(v=>v.id===selected)?.baseColor, backgroundImage: voices.find(v=>v.id===selected)?.splashGradient}}>
             <img src={voices.find(v=>v.id===selected)?.icon} alt="" />
             <div><small>Voice Filter · Preview</small><strong>{selected==="villain"?"Cyber Boss":voices.find(v=>v.id===selected)?.name}</strong></div>
             <button aria-label="Remove filter" onClick={()=>select(null)}><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fillRule="evenodd" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20ZM8.7 7.3 12 10.6l3.3-3.3 1.4 1.4-3.3 3.3 3.3 3.3-1.4 1.4-3.3-3.3-3.3 3.3-1.4-1.4 3.3-3.3-3.3-3.3 1.4-1.4Z" clipRule="evenodd"/></svg></button>
