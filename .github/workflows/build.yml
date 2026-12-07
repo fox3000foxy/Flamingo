@@ -1,5 +1,10 @@
 name: Build Flamingo
-on: [push, pull_request, workflow_dispatch]
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -78,3 +83,26 @@ jobs:
         with:
           name: flamingo-wasm
           path: build/wasm/
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [native, wasm]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Package and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euxo pipefail
+          mkdir release
+          for d in artifacts/*; do
+            name=$(basename "$d")
+            (cd "$d" && zip -qr "../../release/$name.zip" .)
+          done
+          (cd release && sha256sum *.zip > SHA256SUMS)
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes --prerelease release/*
