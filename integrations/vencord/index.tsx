@@ -2,6 +2,7 @@
 import { definePluginSettings } from "@api/Settings";
 import definePlugin, { OptionType, PluginNative } from "@utils/types";
 import { Button } from "@components/Button";
+import { startDiagnostics, stopDiagnostics, inspectMicrophone } from "./diagnostics";
 import { VoiceFilters } from "./VoiceFilters";
 import { useState } from "@webpack/common";
 
@@ -21,8 +22,16 @@ function TestPanel() {
     }
     return <div><Button disabled={busy} onClick={test}>Test Flamingo native engine</Button><p>{status}</p></div>;
 }
+function DiagnosticsPanel() {
+    const [status, setStatus] = useState("Open the microphone dropdown before collecting.");
+    return <div><Button onClick={async () => {
+        try { await navigator.clipboard.writeText(inspectMicrophone()); setStatus("Diagnostic copied to clipboard."); }
+        catch(e) { setStatus(String(e)); }
+    }}>Copy microphone menu diagnostic</Button><p>{status}</p></div>;
+}
 const settings = definePluginSettings({
     interfacePreview: { type: OptionType.COMPONENT, description: "Historical voice filter interface preview", component: VoiceFilters },
+    diagnostics: { type: OptionType.COMPONENT, description: "Find current microphone menu", component: DiagnosticsPanel },
     nativeTest: { type: OptionType.COMPONENT, description: "Test local Skye engine", component: TestPanel }
 });
 export default definePlugin({
@@ -30,5 +39,6 @@ export default definePlugin({
     description: "Experimental local restoration of Discord voice filters.",
     authors: [{ name: "fox3000foxy", id: 0n }],
     settings,
-    stop() { void Native()?.stopEngine(); }
+    start() { startDiagnostics(); },
+    stop() { stopDiagnostics(); void Native()?.stopEngine().catch(() => {}); }
 });
