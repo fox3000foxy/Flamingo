@@ -3,6 +3,7 @@ import { definePluginSettings } from "@api/Settings";
 import definePlugin, { OptionType, PluginNative } from "@utils/types";
 import { Button } from "@components/Button";
 import { startDiagnostics, stopDiagnostics, inspectMicrophone } from "./diagnostics";
+import { startMicrophoneMenu, stopMicrophoneMenu } from "./microphoneMenu";
 import { VoiceFilters } from "./VoiceFilters";
 import { useState } from "@webpack/common";
 
@@ -39,6 +40,6 @@ export default definePlugin({
     description: "Experimental local restoration of Discord voice filters.",
     authors: [{ name: "fox3000foxy", id: 0n }],
     settings,
-    start() { startDiagnostics(); },
-    stop() { stopDiagnostics(); void Native()?.stopEngine().catch(() => {}); }
+    start() { startDiagnostics(); startMicrophoneMenu(); },
+    stop() { stopMicrophoneMenu(); stopDiagnostics(); void Native()?.stopEngine().catch(() => {}); }
 });
