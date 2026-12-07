@@ -2,6 +2,7 @@
 import { definePluginSettings } from "@api/Settings";
 import definePlugin, { OptionType, PluginNative } from "@utils/types";
 import { Button } from "@components/Button";
+import { VoiceFilters } from "./VoiceFilters";
 import { useState } from "@webpack/common";
 
 const Native = () => VencordNative.pluginHelpers.Flamingo as PluginNative<typeof import("./native")>;
@@ -21,6 +22,7 @@ function TestPanel() {
     return <div><Button disabled={busy} onClick={test}>Test Flamingo native engine</Button><p>{status}</p></div>;
 }
 const settings = definePluginSettings({
+    interfacePreview: { type: OptionType.COMPONENT, description: "Historical voice filter interface preview", component: VoiceFilters },
     nativeTest: { type: OptionType.COMPONENT, description: "Test local Skye engine", component: TestPanel }
 });
 export default definePlugin({
