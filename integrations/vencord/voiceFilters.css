@@ -31,3 +31,13 @@
 .flamingo-selector > span:first-child { transform:scale(.88); transform-origin:center bottom; }
 .flamingo-selector { gap:5px; }
 [role="menu"]:has(.flamingo-panel) { max-height:calc(100vh - 76px) !important; }
+.flamingo-selector > span:first-child { transform:none; }
+.flamingo-card { height:120px; }
+.flamingo-grid { max-height:272px; }
+.flamingo-check { position:absolute; right:6px; top:64px; background:var(--brand-500); color:white; border:2px solid var(--background-base-lowest,#25252b); border-radius:50%; width:24px; height:24px; display:grid; place-items:center; font-size:15px; }
+.flamingo-active { position:relative; display:flex; align-items:center; gap:12px; height:72px; overflow:hidden; margin:8px 0 0; border-radius:4px; color:white; }
+.flamingo-active img { width:104px; height:104px; object-fit:contain; align-self:flex-start; margin-top:-12px; }
+.flamingo-active div { flex:1; display:flex; flex-direction:column; gap:5px; }
+.flamingo-active small { font-size:11px; opacity:.75; }
+.flamingo-active strong { font-size:15px; font-weight:500; }
+.flamingo-panel .flamingo-active button { font-size:23px; margin-right:16px; }
