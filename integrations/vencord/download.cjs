@@ -7,6 +7,8 @@ async function install(root){
  if(!os||!['x64','arm64'].includes(process.arch)||os==='win'&&process.arch!=='x64')throw Error('Unsupported platform');
  const name='flamingo-'+os+'-'+process.arch+'.zip',base='https://github.com/fox3000foxy/Flamingo/releases/download/'+version+'/';
  async function get(file){const r=await fetch(base+file,{signal:AbortSignal.timeout(120000)});if(!r.ok)throw Error('Download '+file+': '+r.status);return Buffer.from(await r.arrayBuffer())}
+ const target=path.join(root,version);
+ try { await fs.access(path.join(target,'flamingo.node')); await fs.access(path.join(target,'worker.cjs')); return target; } catch {}
  const sums=(await get('SHA256SUMS')).toString('utf8');
  const expected=sums.split(/\r?\n/).map(x=>x.trim().split(/\s+/)).find(x=>x[1]===name)?.[0];
  const zip=await get(name);
@@ -30,7 +32,6 @@ async function install(root){
    await fs.writeFile(path.join(stage,file),out,{flag:'wx'});files.add(file);
   }
   if(!files.has('flamingo.node')||!files.has('worker.cjs'))throw Error('Incomplete package');
-  const target=path.join(root,version);
   await fs.rename(stage,target);return target;
  }finally{await fs.rm(stage,{recursive:true,force:true})}
 }

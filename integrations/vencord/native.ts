@@ -1,9 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { app } from "electron";
+import { access, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Worker } from "node:worker_threads";
 import type { IpcMainInvokeEvent } from "electron";
 
+// Bundled by esbuild into the Electron main process.
+const { install } = require("./download.cjs") as { install(root: string): Promise<string> };
+let installation: Promise<string> | undefined;
 let worker: Worker | undefined;
 let owner: number | undefined;
 let next = 0;
@@ -15,11 +19,22 @@ function shutdown(error = new Error("Flamingo stopped")) {
     pending.clear();
     void old?.terminate();
 }
-function request(event: IpcMainInvokeEvent, op: string, pcm?: Float32Array): Promise<any> {
+async function request(event: IpcMainInvokeEvent, op: string, pcm?: Float32Array): Promise<any> {
     if (owner !== undefined && owner !== event.sender.id) throw new Error("Flamingo already in use");
     if (!worker) {
         const root = join(app.getPath("userData"), "flamingo");
-        const w = worker = new Worker(join(root, "worker.cjs"), { workerData: root });
+        const runtime = await (installation ??= install(root).finally(() => { installation = undefined; }));
+        if (event.sender.isDestroyed()) throw new Error("Discord window closed");
+        if (owner !== undefined && owner !== event.sender.id) throw new Error("Flamingo already in use");
+        if (!worker) {
+        for (const asset of ["onnx", "vector_05.f32", "resampler-tables.bin"]) {
+            try { await access(join(root, asset)); }
+            catch { throw new Error("Native runtime installed; missing Skye asset: " + asset); }
+        }
+        if (worker) return request(event, op, pcm);
+        const source = await readFile(join(runtime, "worker.cjs"), "utf8");
+        if (worker) return request(event, op, pcm);
+        const w = worker = new Worker(source.replace("join(root,'flamingo.node')", JSON.stringify(join(runtime, "flamingo.node"))), { eval: true, workerData: root });
         owner = event.sender.id;
         w.on("message", ({ id, result, error }) => {
             const p = pending.get(id); if (!p) return;
@@ -29,6 +44,7 @@ function request(event: IpcMainInvokeEvent, op: string, pcm?: Float32Array): Pro
         w.on("error", e => { if (worker === w) shutdown(e instanceof Error ? e : new Error(String(e))); });
         w.on("exit", () => { if (worker === w) shutdown(); });
         event.sender.once("destroyed", () => { if (worker === w) shutdown(); });
+    }
     }
     if (pending.size >= 32) throw new Error("Flamingo queue full");
     const id = ++next;
