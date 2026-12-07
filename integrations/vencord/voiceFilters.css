@@ -48,3 +48,5 @@
 .flamingo-original { max-height:220px; overflow:auto; }
 .flamingo-footer .flamingo-device { flex:1; min-width:0; width:auto; font-size:14px; display:flex; align-items:center; justify-content:space-between; padding:0 12px; gap:8px; }
 .flamingo-device span:first-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.flamingo-panel .flamingo-active button { display:grid; place-items:center; width:32px; height:32px; color:rgba(255,255,255,.72); }
+.flamingo-panel .flamingo-active button:hover { color:white; }
