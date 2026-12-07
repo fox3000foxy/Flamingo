@@ -2,6 +2,8 @@ import { useState, useEffect, useRef } from "@webpack/common";
 import "./voiceFilters.css";
 import { voices } from "./voices";
 
+const order = ["sebastien","skye","space_bunny","axel","villain","tunes","justus","solara","megaphone","robot","ghost","quinn","harper","cave","deepfried"];
+const ordered = [...voices].sort((a,b)=>order.indexOf(a.id)-order.indexOf(b.id));
 let lastSelected: string | null = null;
 export function VoiceFilters() {
     const [selected, setSelected] = useState<string | null>(lastSelected);
@@ -21,18 +23,18 @@ export function VoiceFilters() {
         a.play().catch(e => { setError(String(e)); setPlaying(null); });
     }
     return <section className="flamingo-panel">
-        <input className="flamingo-search" placeholder="Search Voice Filters" aria-label="Search Voice Filters" value={query} onChange={e=>setQuery(e.target.value)} onKeyDown={e=>e.stopPropagation()} />
+        <div className="flamingo-search-wrap"><input className="flamingo-search" placeholder="Search Voice Filters" aria-label="Search Voice Filters" value={query} onChange={e=>setQuery(e.target.value)} onKeyDown={e=>e.stopPropagation()} /><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></svg></div>
         {selected && <div style={{display:"flex",justifyContent:"space-between",padding:8,borderRadius:8,background:voices.find(v=>v.id===selected)?.colors[1]}}>
             <span>Selected: {voices.find(v=>v.id===selected)?.name} (preview only)</span>
             <button aria-label="Remove filter" onClick={()=>select(null)}>×</button>
         </div>}
         <div className="flamingo-grid">
-            {voices.filter(v=>v.name.toLowerCase().includes(query.toLowerCase())).map(v=><div key={v.id} className="flamingo-card">
+            {ordered.filter(v=>(v.id==="villain"?"Cyber Boss":v.name).toLowerCase().includes(query.toLowerCase())).map(v=><div key={v.id} className="flamingo-card">
                 <button aria-pressed={selected===v.id} onClick={()=>select(selected===v.id?null:v.id)} className="flamingo-selector">
                     <span style={{position:"relative",display:"block",width:80,height:80,borderRadius:16,overflow:"hidden",outline:selected===v.id?"2px solid var(--brand-500)":"1px solid var(--border-subtle)",outlineOffset:2,background:`radial-gradient(at 50% 100%, ${v.colors[1]}99, transparent), radial-gradient(at 0 50%, ${v.colors[0]}55, transparent)`}}>
                         <img src={v.icon} alt="" draggable={false} className={"flamingo-thumb flamingo-thumb-"+v.id}/>
                     </span>
-                    <span style={{fontSize:12,fontWeight:500}}>{v.name}</span>
+                    <span style={{fontSize:12,fontWeight:500}}>{v.id==="villain"?"Cyber Boss":v.name}</span>
                 </button>
                 {v.preview && <button aria-label={"Preview "+v.name} onClick={()=>preview(v.id,v.preview!)} className={"flamingo-preview"+(playing===v.id?" playing":"")}>{playing===v.id?"■":"▶"}</button>}
             </div>)}
