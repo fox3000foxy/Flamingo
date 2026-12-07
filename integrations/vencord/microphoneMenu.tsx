@@ -1,7 +1,8 @@
 import { addContextMenuPatch, removeContextMenuPatch, NavContextMenuPatchCallback } from "@api/ContextMenu";
 import { Menu, useStateFromStores, MediaEngineStore, FluxDispatcher, ContextMenuApi } from "@webpack/common";
 import { VoiceFilters } from "./VoiceFilters";
-import type { ReactElement } from "react";
+import { React } from "@webpack/common";
+import type { ReactElement, ReactNode } from "react";
 
 function MicrophonePanel({original}: {original: Array<ReactElement<any> | null>}) {
 
@@ -28,8 +29,29 @@ function MicrophonePanel({original}: {original: Array<ReactElement<any> | null>}
     </div>;
 }
 function OriginalSettings({original}: {original: Array<ReactElement<any> | null>}) {
-    useStateFromStores([MediaEngineStore], () => MediaEngineStore.getActiveInputProfile());
-    return <Menu.Menu navId="flamingo-audio-settings" onClose={ContextMenuApi.closeContextMenu}>{original}</Menu.Menu>;
+    const device = useStateFromStores([MediaEngineStore], () => MediaEngineStore.getInputDeviceId());
+    const profile = useStateFromStores([MediaEngineStore], () => MediaEngineStore.getActiveInputProfile());
+    const devices = useStateFromStores([MediaEngineStore], () => MediaEngineStore.getInputDevices());
+    function refresh(node: ReactNode): ReactNode {
+        if (!React.isValidElement<any>(node)) return node;
+        const props = node.props as Record<string, any>;
+        const children = React.Children.map(props.children, refresh);
+        const radios = React.Children.toArray(children).filter((c): c is ReactElement<any> => React.isValidElement(c) && typeof (c.props as any).checked === "boolean");
+        const updates: Record<string, any> = {};
+        if (props.children != null) updates.children = children;
+        if (typeof props.checked === "boolean") {
+            if (props.group === "input-profiles") updates.checked = props.id === (profile ?? "CUSTOM");
+            else if (Object.values(devices).some(d => d.id === props.id)) updates.checked = props.id === device;
+        }
+        if (radios.length && props.subtext != null) {
+            const active = radios.find(c => c.props.checked);
+            if (active && (radios.every(c => c.props.group === "input-profiles") || radios.every(c => Object.values(devices).some(d => d.id === c.props.id)))) {
+                updates.subtext = active.props.subtext ?? active.props.label;
+            }
+        }
+        return React.cloneElement(node, updates);
+    }
+    return <Menu.Menu navId="flamingo-audio-settings" onClose={ContextMenuApi.closeContextMenu}>{React.Children.map(original, refresh)}</Menu.Menu>;
 }
 import { findByProps } from "@webpack";
 function findDeviceAction() { return findByProps("setInputDevice", "setOutputDevice") as {setInputDevice(id:string):void} | undefined; }
