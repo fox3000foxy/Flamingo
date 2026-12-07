@@ -17,7 +17,7 @@ function shutdown(error = new Error("Flamingo stopped")) {
     if (pending) { clearTimeout(pending.timer); pending.reject(error); pending = undefined; }
     old?.kill();
 }
-export function initialize(event: IpcMainInvokeEvent, threads?: number) {
+export function initialize(event: IpcMainInvokeEvent, threads?: number, backend: "native" | "meanvc2" = "native") {
     if (owner !== undefined && owner !== event.sender.id) throw Error("Flamingo already in use");
     if (ready) return ready;
     const n = threads ?? 2;
@@ -27,11 +27,16 @@ export function initialize(event: IpcMainInvokeEvent, threads?: number) {
     event.sender.once("destroyed", () => { if(ticket === epoch) shutdown(); });
     const task = (async () => {
         const root = join(app.getPath("userData"), "flamingo");
-        const runtime = await install(root);
-        await installModels(root); await installAuxiliary(root);
+        const runtime = backend === "native" ? await install(root) : undefined;
+        if (backend === "native") { await installModels(root); await installAuxiliary(root); }
+        if (backend === "meanvc2" && process.platform !== "linux") throw Error("MeanVC2 local backend currently supports Linux only");
         if(ticket !== epoch || event.sender.isDestroyed()) throw Error("Startup cancelled");
         return new Promise<boolean>((resolve,reject) => {
-            const w = child = spawn(join(runtime, process.platform === "win32" ? "flamingo-server.exe" : "flamingo-server"), [root], {cwd:runtime, windowsHide:true, env:{...process.env, FLAMINGO_THREADS:String(n), FLAMINGO_PROFILE:"1", FLAMINGO_PIPELINE:"1"}});
+            const custom = backend === "meanvc2";
+            const customDir = process.env.FLAMINGO_MEANVC2_DIR || "/home/lsannier/discord-voice-research/meanvc2-custom";
+            const executable = custom ? (process.env.FLAMINGO_MEANVC2_PYTHON || "/home/lsannier/voracle-2.0/.venv/bin/python") : join(runtime!, process.platform === "win32" ? "flamingo-server.exe" : "flamingo-server");
+            const args = custom ? [join(customDir,"stdio_server.py")] : [root];
+            const w = child = spawn(executable, args, {cwd:custom ? customDir : runtime, windowsHide:true, env:{...process.env, FLAMINGO_THREADS:String(n), FLAMINGO_PROFILE:"1", FLAMINGO_PIPELINE:"1"}});
             let initialized = false;
             const timer = setTimeout(()=>fail(Error("Flamingo startup timeout")),120000);
             function fail(e:Error) { clearTimeout(timer); reject(e); if(child===w) shutdown(e); }

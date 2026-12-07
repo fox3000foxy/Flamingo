@@ -16,7 +16,7 @@ function TestPanel() {
     async function test() {
         setBusy(true);
         try {
-            await Native().initialize(settings.store.threads);
+            await Native().initialize(settings.store.threads, settings.store.backend);
             const t = performance.now();
             for (let i = 0; i < 32; i++) await Native().processAudio(new Float32Array(480));
             setStatus("Native engine OK: " + Math.round(performance.now() - t) + " ms / 320 ms silence");
@@ -33,6 +33,7 @@ function DiagnosticsPanel() {
     }}>Copy microphone menu diagnostic</Button><Button onClick={async()=>{try {await navigator.clipboard.writeText(inspectVoiceBridge());setStatus("Voice bridge diagnostic copied.");}catch(e){setStatus(String(e));}}}>Copy native voice bridge diagnostic</Button><p>{status}</p></div>;
 }
 const settings = definePluginSettings({
+    backend: { type: OptionType.SELECT, description: "Voice conversion engine. MeanVC2 is experimental, Linux only, and supports neural voices; DSP filters require Native.", options: [{label:"Native Flamingo",value:"native",default:true},{label:"MeanVC2 (experimental Linux)",value:"meanvc2"}], onChange: async () => { stopMonitor(); await Native().stopEngine(); await Native().initialize(settings.store.threads, settings.store.backend); } },
     threads: { type: OptionType.SLIDER, description: "ONNX threads per session (ASR and vocoder run concurrently). Changing this restarts the native engine.", default: 2, markers: [1,2,3,4,5,6,7,8], stickToMarkers: true, onChange: async (n: number) => { stopMonitor(); await Native().stopEngine(); await Native().initialize(n); } },
     diagnostics: { type: OptionType.COMPONENT, description: "Find current microphone menu", component: DiagnosticsPanel },
     nativeTest: { type: OptionType.COMPONENT, description: "Test local Skye engine", component: TestPanel }
