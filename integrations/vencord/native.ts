@@ -2,6 +2,7 @@
 import { app } from "electron";
 import type { IpcMainInvokeEvent } from "electron";
 import { spawn, ChildProcessWithoutNullStreams } from "node:child_process";
+import { appendFileSync } from "node:fs";
 import { join } from "node:path";
 const { install, installModels, installAuxiliary } = require("./download.cjs");
 let child: ChildProcessWithoutNullStreams | undefined;
@@ -30,13 +31,13 @@ export function initialize(event: IpcMainInvokeEvent, threads?: number) {
         await installModels(root); await installAuxiliary(root);
         if(ticket !== epoch || event.sender.isDestroyed()) throw Error("Startup cancelled");
         return new Promise<boolean>((resolve,reject) => {
-            const w = child = spawn(join(runtime, process.platform === "win32" ? "flamingo-server.exe" : "flamingo-server"), [root], {cwd:runtime, windowsHide:true, env:{...process.env, FLAMINGO_THREADS:String(n)}});
+            const w = child = spawn(join(runtime, process.platform === "win32" ? "flamingo-server.exe" : "flamingo-server"), [root], {cwd:runtime, windowsHide:true, env:{...process.env, FLAMINGO_THREADS:String(n), FLAMINGO_PROFILE:"1"}});
             let initialized = false;
             const timer = setTimeout(()=>fail(Error("Flamingo startup timeout")),120000);
             function fail(e:Error) { clearTimeout(timer); reject(e); if(child===w) shutdown(e); }
             w.on("error",fail); w.stdin.on("error",fail);
             w.on("exit",code=>fail(Error("Flamingo server exited: "+code)));
-            w.stderr.on("data",data=>console.error("Flamingo:",String(data)));
+            w.stderr.on("data",data=>{ console.error("Flamingo:",String(data)); try { appendFileSync(join(root,"profilage.log"),data); } catch(e) { console.error("Flamingo profile write:",e); } });
             w.stdout.on("data",(data:Buffer)=>{
                 if(child!==w)return;
                 buffer=Buffer.concat([buffer,data]);
