@@ -1,26 +1,29 @@
 import { addContextMenuPatch, removeContextMenuPatch, NavContextMenuPatchCallback } from "@api/ContextMenu";
-import { Menu, useState, MediaEngineStore } from "@webpack/common";
+import { Menu, useState, MediaEngineStore, ContextMenuApi } from "@webpack/common";
 import { VoiceFilters } from "./VoiceFilters";
 import type { ReactElement } from "react";
 
 function MicrophonePanel({original}: {original: Array<ReactElement<any> | null>}) {
-    const [expanded, setExpanded] = useState(false);
+
     const [device, setDevice] = useState(() => MediaEngineStore.getInputDeviceId());
     const devices = Object.values(MediaEngineStore.getInputDevices()) as Array<{id:string;name:string}>;
     return <div className="flamingo-menu">
         <VoiceFilters />
         <div className="flamingo-footer">
-            <select aria-label="Input device" value={device} onChange={e=>{
-                const id=e.target.value;
-                const action = findDeviceAction();
-                if(action) { action.setInputDevice(id); setDevice(id); }
-                else setExpanded(true);
-            }} onKeyDown={e=>e.stopPropagation()}>
-                {devices.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}
-            </select>
-            <button aria-label="Audio settings" aria-expanded={expanded} onClick={()=>setExpanded(!expanded)}>⋮</button>
+            <button className="flamingo-device" aria-label="Input device" onClick={e=>{
+                e.stopPropagation();
+                ContextMenuApi.openContextMenu(e, () => <Menu.Menu navId="flamingo-input-devices" onClose={ContextMenuApi.closeContextMenu}>
+                    {devices.map(d=><Menu.MenuRadioItem key={d.id} id={d.id} group="flamingo-input" label={d.name} checked={device===d.id} action={()=>{
+                        const action=findDeviceAction();
+                        if(action){action.setInputDevice(d.id);setDevice(d.id);}
+                    }}/>)}
+                </Menu.Menu>);
+            }}> <span>{devices.find(d=>d.id===device)?.name ?? "Default Microphone"}</span><span>⌄</span></button>
+            <button aria-label="Audio settings" onClick={e=>{
+                e.stopPropagation();
+                ContextMenuApi.openContextMenu(e, () => <Menu.Menu navId="flamingo-audio-settings" onClose={ContextMenuApi.closeContextMenu}>{original}</Menu.Menu>);
+            }}>⋮</button>
         </div>
-        {expanded && <div className="flamingo-original">{original}</div>}
     </div>;
 }
 import { findByProps } from "@webpack";
