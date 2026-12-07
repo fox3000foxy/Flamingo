@@ -10,3 +10,12 @@ export function inspectMicrophone() {
     const matches = findAll(m => typeof m === "function" && /getInputDevices|setInputDevice|inputDeviceId|MICROPHONE_SETTINGS/.test(Function.prototype.toString.call(m)));
     return JSON.stringify({ menus: [...seen], candidates: matches.slice(0, 40).map(m => Function.prototype.toString.call(m).slice(0, 16000)) }, null, 2);
 }
+
+// Inspect the desktop voice bridge without invoking any audio methods.
+export function inspectVoiceBridge() {
+    const voice = DiscordNative.nativeModules.requireModule("discord_voice");
+    const keys = new Set<string>();
+    for (let obj = voice; obj && obj !== Object.prototype; obj = Object.getPrototypeOf(obj))
+        for (const key of Object.getOwnPropertyNames(obj)) keys.add(key);
+    return JSON.stringify({ exports: [...keys].sort(), candidates: findAll(m => typeof m === "function" && /setVoiceFilter|setAudioCallback|setTransportOptions|discord_voice|setLocalAudio/.test(Function.prototype.toString.call(m))).slice(0,30).map(m=>Function.prototype.toString.call(m).slice(0,12000)) },null,2);
+}

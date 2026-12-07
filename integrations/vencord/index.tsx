@@ -2,7 +2,7 @@
 import { definePluginSettings } from "@api/Settings";
 import definePlugin, { OptionType, PluginNative } from "@utils/types";
 import { Button } from "@components/Button";
-import { startDiagnostics, stopDiagnostics, inspectMicrophone } from "./diagnostics";
+import { startDiagnostics, stopDiagnostics, inspectMicrophone, inspectVoiceBridge } from "./diagnostics";
 import { startMicrophoneMenu, stopMicrophoneMenu } from "./microphoneMenu";
 import { VoiceFilters } from "./VoiceFilters";
 import { useState } from "@webpack/common";
@@ -28,7 +28,7 @@ function DiagnosticsPanel() {
     return <div><Button onClick={async () => {
         try { await navigator.clipboard.writeText(inspectMicrophone()); setStatus("Diagnostic copied to clipboard."); }
         catch(e) { setStatus(String(e)); }
-    }}>Copy microphone menu diagnostic</Button><p>{status}</p></div>;
+    }}>Copy microphone menu diagnostic</Button><Button onClick={async()=>{try {await navigator.clipboard.writeText(inspectVoiceBridge());setStatus("Voice bridge diagnostic copied.");}catch(e){setStatus(String(e));}}}>Copy native voice bridge diagnostic</Button><p>{status}</p></div>;
 }
 const settings = definePluginSettings({
     interfacePreview: { type: OptionType.COMPONENT, description: "Historical voice filter interface preview", component: VoiceFilters },
