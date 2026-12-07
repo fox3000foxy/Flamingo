@@ -11,8 +11,11 @@ let installation: Promise<string> | undefined;
 let worker: UtilityProcess | undefined;
 let owner: number | undefined;
 let next = 0;
+let ready: Promise<any> | undefined;
+let epoch = 0;
 const pending = new Map<number, { resolve: (value: any) => void; reject: (error: Error) => void }>();
 function shutdown(error = new Error("Flamingo stopped")) {
+    epoch++; ready = undefined;
     const old = worker;
     worker = undefined; owner = undefined;
     for (const p of pending.values()) p.reject(error);
@@ -20,11 +23,12 @@ function shutdown(error = new Error("Flamingo stopped")) {
     old?.kill();
 }
 async function request(event: IpcMainInvokeEvent, op: string, pcm?: Float32Array): Promise<any> {
+    const ticket = epoch;
     if (owner !== undefined && owner !== event.sender.id) throw new Error("Flamingo already in use");
     if (!worker) {
         const root = join(app.getPath("userData"), "flamingo");
         const runtime = await (installation ??= install(root).then(async runtime => { await installModels(root); await installAuxiliary(root); return runtime; }).finally(() => { installation = undefined; }));
-        if (event.sender.isDestroyed()) throw new Error("Discord window closed");
+        if (ticket !== epoch || event.sender.isDestroyed()) throw new Error("Flamingo startup cancelled");
         if (owner !== undefined && owner !== event.sender.id) throw new Error("Flamingo already in use");
         if (!worker) {
         for (const asset of ["onnx", "vector_05.f32", "resampler-tables.bin"]) {
@@ -60,7 +64,7 @@ port.on("message", ({data: {id, op, pcm}}) => {
 });
 `);
         if (worker) return request(event, op, pcm);
-        if (event.sender.isDestroyed()) throw new Error("Discord window closed");
+        if (ticket !== epoch || event.sender.isDestroyed()) throw new Error("Flamingo startup cancelled");
         const w = worker = utilityProcess.fork(entry, [root], { serviceName: "Flamingo native engine" });
         owner = event.sender.id;
         let stage = "startup";
@@ -83,12 +87,20 @@ port.on("message", ({data: {id, op, pcm}}) => {
         catch (e) { pending.delete(id); reject(e); }
     });
 }
-export function initialize(event: IpcMainInvokeEvent) { return request(event, "init"); }
+export function initialize(event: IpcMainInvokeEvent) {
+    if (owner !== undefined && owner !== event.sender.id) throw new Error("Flamingo already in use");
+    if (!ready) {
+        const task = request(event, "init");
+        ready = task;
+        void task.catch(() => { if (ready === task) ready = undefined; });
+    }
+    return ready;
+}
 export function processAudio(event: IpcMainInvokeEvent, pcm: Float32Array) {
     if (!(pcm instanceof Float32Array) || pcm.length < 480 || pcm.length > 7680 || pcm.length % 480 !== 0) throw new Error("Expected 1–16 blocks of 480 float32 samples");
     if (!worker || owner !== event.sender.id) throw new Error("Initialize Flamingo first");
     return request(event, "process", pcm);
 }
 export function stopEngine(event: IpcMainInvokeEvent) {
-    if (owner === event.sender.id) shutdown();
+    if (owner === undefined || owner === event.sender.id) shutdown();
 }

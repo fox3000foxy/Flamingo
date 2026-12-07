@@ -5,6 +5,7 @@ import { Button } from "@components/Button";
 import { startDiagnostics, stopDiagnostics, inspectMicrophone, inspectVoiceBridge } from "./diagnostics";
 import { startMicrophoneMenu, stopMicrophoneMenu } from "./microphoneMenu";
 import { startToolbarIcon, stopToolbarIcon } from "./toolbarIcon";
+import { stopMonitor } from "./monitor";
 import { useState } from "@webpack/common";
 
 const Native = () => VencordNative.pluginHelpers.Flamingo as PluginNative<typeof import("./native")>;
@@ -19,7 +20,7 @@ function TestPanel() {
             for (let i = 0; i < 32; i++) await Native().processAudio(new Float32Array(480));
             setStatus("Native engine OK: " + Math.round(performance.now() - t) + " ms / 320 ms silence");
         } catch (e) { setStatus(String(e)); }
-        finally { await Native().stopEngine().catch(() => {}); setBusy(false); }
+        finally { setBusy(false); }
     }
     return <div><Button disabled={busy} onClick={test}>Test Flamingo native engine</Button><p>{status}</p></div>;
 }
@@ -39,6 +40,6 @@ export default definePlugin({
     description: "Experimental local restoration of Discord voice filters.",
     authors: [{ name: "fox3000foxy", id: 724847846897221642n }],
     settings,
-    start() { startDiagnostics(); startMicrophoneMenu(); startToolbarIcon(); },
-    stop() { stopToolbarIcon(); stopMicrophoneMenu(); stopDiagnostics(); void Native()?.stopEngine().catch(() => {}); }
+    start() { startDiagnostics(); startMicrophoneMenu(); startToolbarIcon(); void Native()?.initialize().catch(e => console.error("Flamingo preload", e)); },
+    stop() { stopMonitor(); stopToolbarIcon(); stopMicrophoneMenu(); stopDiagnostics(); void Native()?.stopEngine().catch(() => {}); }
 });

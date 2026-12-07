@@ -2,7 +2,7 @@ import { PluginNative } from "@utils/types";
 const native = () => VencordNative.pluginHelpers.Flamingo as PluginNative<typeof import("./native")>;
 let generation = 0;
 let cleanup: (() => void) | undefined;
-let stopping: Promise<unknown> = Promise.resolve();
+let inFlight: Promise<unknown> = Promise.resolve();
 export function stopMonitor() { generation++; cleanup?.(); cleanup = undefined; }
 export async function startMonitor(onStopped: (error?: string) => void) {
     stopMonitor();
@@ -17,12 +17,12 @@ export async function startMonitor(onStopped: (error?: string) => void) {
         node?.disconnect();
         stream?.getTracks().forEach(t=>t.stop());
         void ctx.close().catch(()=>{});
-        stopping = native().stopEngine().catch(()=>{});
+
     };
     cleanup = stop;
     try {
         await ctx.resume();
-        await stopping;
+        await inFlight.catch(()=>{});
         if (token !== generation) throw Error("Playback cancelled");
         await native().initialize();
         if (token !== generation) throw Error("Playback cancelled");
@@ -41,7 +41,9 @@ export async function startMonitor(onStopped: (error?: string) => void) {
                 while (!closed && input.length >= 480) {
                     const count = Math.min(7680, Math.floor(input.length / 480) * 480);
                     const t = performance.now();
-                    const result = await native().processAudio(Float32Array.from(input.splice(0,count)));
+                    const task = native().processAudio(Float32Array.from(input.splice(0,count)));
+                    inFlight = task;
+                    const result = await task;
                     elapsed += performance.now() - t; processed += count;
                     if (closed) break;
                     output.push(...result);
