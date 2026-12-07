@@ -12,7 +12,7 @@ jobs:
           - {os: ubuntu-24.04-arm, arch: arm64, rid: linux-arm64, nodearch: arm64}
           - {os: windows-2022, arch: x64, rid: win-x64, nodearch: x64}
           - {os: macos-15-intel, arch: x64, rid: osx-x64, nodearch: x64}
-          - {os: macos-14, arch: arm64, rid: osx-arm64, nodearch: arm64}
+          - {os: macos-15, arch: arm64, rid: osx-arm64, nodearch: arm64}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -34,6 +34,11 @@ jobs:
           mkdir package
           cp build/flamingo.node build/libflamingo* package/
           cp -L ort/runtimes/${{ matrix.rid }}/native/libonnxruntime* package/
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            cp package/libonnxruntime.so package/libonnxruntime.so.1
+          else
+            cp package/libonnxruntime.dylib package/libonnxruntime.1.21.0.dylib
+          fi
           cp integrations/vencord/worker.cjs package/
           LD_LIBRARY_PATH="$PWD/package" DYLD_LIBRARY_PATH="$PWD/package" node -e "require('./package/flamingo.node');console.log('N-API load OK')"
       - name: SDKs and build (Windows)
