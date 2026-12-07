@@ -9,7 +9,7 @@ let lastSelected: string | null = null;
 export function VoiceFilters() {
     const [selected, setSelected] = useState<string | null>(lastSelected);
     const [query, setQuery] = useState("");
-    function select(id: string | null) { lastSelected = id; setSelected(id); setToolbarFilterActive(id !== null); }
+    function select(id: string | null) { if (id !== lastSelected) { const sound = id === null ? "4efc0660230ee7e0" : lastSelected === null ? "7cbc98f8fbc62ae5" : "a06233af8792a806"; const audio = new Audio("https://discord.com/assets/" + sound + ".mp3"); audio.volume = 0.4; void audio.play().catch(() => {}); } lastSelected = id; setSelected(id); setToolbarFilterActive(id !== null); }
     const [playing, setPlaying] = useState<string | null>(null);
     const [error, setError] = useState("");
     const audio = useRef<HTMLAudioElement | null>(null);
