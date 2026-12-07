@@ -4,6 +4,7 @@ import definePlugin, { OptionType, PluginNative } from "@utils/types";
 import { Button } from "@components/Button";
 import { startDiagnostics, stopDiagnostics, inspectMicrophone, inspectVoiceBridge } from "./diagnostics";
 import { startMicrophoneMenu, stopMicrophoneMenu } from "./microphoneMenu";
+import { startToolbarIcon, stopToolbarIcon } from "./toolbarIcon";
 import { useState } from "@webpack/common";
 
 const Native = () => VencordNative.pluginHelpers.Flamingo as PluginNative<typeof import("./native")>;
@@ -36,8 +37,8 @@ const settings = definePluginSettings({
 export default definePlugin({
     name: "Flamingo",
     description: "Experimental local restoration of Discord voice filters.",
-    authors: [{ name: "fox3000foxy", id: 0n }],
+    authors: [{ name: "fox3000foxy", id: 724847846897221642n }],
     settings,
-    start() { startDiagnostics(); startMicrophoneMenu(); },
-    stop() { stopMicrophoneMenu(); stopDiagnostics(); void Native()?.stopEngine().catch(() => {}); }
+    start() { startDiagnostics(); startMicrophoneMenu(); startToolbarIcon(); },
+    stop() { stopToolbarIcon(); stopMicrophoneMenu(); stopDiagnostics(); void Native()?.stopEngine().catch(() => {}); }
 });

@@ -18,7 +18,7 @@ function MicrophonePanel({original}: {original: Array<ReactElement<any> | null>}
                         if(action){action.setInputDevice(d.id);setDevice(d.id);}
                     }}/>)}
                 </Menu.Menu>);
-            }}><svg className="flamingo-mic-icon" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="7" y="2" width="6" height="12" rx="3"/><path d="M3 10h2v2a5 5 0 0 0 10 0v-2h2v2a7 7 0 0 1-6 6.93V22H9v-3.07A7 7 0 0 1 3 12Z"/><path d="m19 1 1.2 3.8L24 6l-3.8 1.2L19 11l-1.2-3.8L14 6l3.8-1.2Z"/></svg><span className="flamingo-device-label">{devices.find(d=>d.id===device)?.name ?? "Default Microphone"}</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+            }}><svg className="flamingo-mic-icon" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10h2v2a5 5 0 0 0 10 0v-2h2v2a7 7 0 0 1-6 6.93V22h-2v-3.07A7 7 0 0 1 5 12Z"/></svg><span className="flamingo-device-label">{devices.find(d=>d.id===device)?.name ?? "Default Microphone"}</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
             <button aria-label="Audio settings" onClick={e=>{
                 e.stopPropagation();
                 ContextMenuApi.openContextMenu(e, () => <Menu.Menu navId="flamingo-audio-settings" onClose={ContextMenuApi.closeContextMenu}>{original}</Menu.Menu>);
