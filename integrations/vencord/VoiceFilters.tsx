@@ -1,3 +1,4 @@
+import { startMonitor, stopMonitor } from "./monitor";
 import { setToolbarFilterActive } from "./toolbarIcon";
 import { useState, useEffect, useRef } from "@webpack/common";
 import "./voiceFilters.css";
@@ -5,11 +6,15 @@ import { voices } from "./voices";
 
 const order = ["sebastien","skye","space_bunny","axel","villain","tunes","justus","solara","megaphone","robot","ghost","quinn","harper","cave","deepfried"];
 const ordered = [...voices].sort((a,b)=>order.indexOf(a.id)-order.indexOf(b.id));
+const earPaths = [["M22.7 2.7a1 1 0 0 0-1.4-1.4l-20 20a1 1 0 1 0 1.4 1.4l20-20ZM16.62 2.44c.33.11.4.53.16.78l-.83.83a.53.53 0 0 1-.5.13A6.01 6.01 0 0 0 8 10c0 .5.07.97.2 1.42.05.18 0 .38-.13.51l-.82.82c-.24.24-.65.17-.77-.15-.3-.8-.48-1.67-.48-2.6a8 8 0 0 1 10.62-7.56ZM19.95 8.05a.53.53 0 0 0-.13.5c.12.46.18.95.18 1.45a1 1 0 1 0 2 0c0-.92-.15-1.8-.44-2.62-.11-.33-.53-.4-.78-.16l-.83.83ZM11.77 16.23a.18.18 0 0 1 .24-.02c1.15.82 1.8 2.13 2.29 3.1l.02.03A3 3 0 0 0 20 18a1 1 0 1 1 2 0 5 5 0 0 1-9.47 2.24c-.53-1.06-1-1.91-1.68-2.4a.42.42 0 0 1-.05-.64l.97-.97Z", "M5.06 14.94c.17-.17.2-.42.08-.63A8.66 8.66 0 0 1 4 10c0-2.5 1.04-4.74 2.68-6.27a1 1 0 0 0-1.36-1.46A10.55 10.55 0 0 0 2 10c0 2.06.58 3.98 1.57 5.6.17.26.53.3.75.08l.74-.74Z"], ["M5.32 2.27a1 1 0 1 1 1.36 1.46A8.55 8.55 0 0 0 4 10c0 2.5 1.04 4.74 2.68 6.27a1 1 0 1 1-1.36 1.46A10.55 10.55 0 0 1 2 10c0-3.06 1.28-5.82 3.32-7.73Z", "M8 10a6 6 0 0 1 12 0v1a1 1 0 1 0 2 0v-1a8 8 0 1 0-16 0c0 3.85 3.04 6.56 4.85 7.84.69.49 1.15 1.34 1.68 2.4A5 5 0 0 0 22 18a1 1 0 1 0-2 0 3 3 0 0 1-5.68 1.34l-.02-.03c-.49-.97-1.14-2.28-2.3-3.1-1.74-1.24-4-3.42-4-6.21Z", "M16 11.17V10a2 2 0 1 0-4 0 1 1 0 1 1-2 0 4 4 0 0 1 8 0v2a1 1 0 0 1-1 1 1 1 0 0 0-1 1 1 1 0 1 1-2 0 3 3 0 0 1 2-2.83Z"]];
 let lastSelected: string | null = null;
 export function VoiceFilters() {
     const [selected, setSelected] = useState<string | null>(lastSelected);
     const [query, setQuery] = useState("");
-    function select(id: string | null) { if (id !== lastSelected) { const sound = id === null ? "4efc0660230ee7e0" : lastSelected === null ? "7cbc98f8fbc62ae5" : "a06233af8792a806"; const audio = new Audio("https://discord.com/assets/" + sound + ".mp3"); audio.volume = 0.4; void audio.play().catch(() => {}); } lastSelected = id; setSelected(id); setToolbarFilterActive(id !== null); }
+    const [monitoring, setMonitoring] = useState(false);
+    const [starting, setStarting] = useState(false);
+    useEffect(() => () => stopMonitor(), []);
+    function select(id: string | null) { if (id !== lastSelected) { stopMonitor(); setMonitoring(false); const sound = id === null ? "4efc0660230ee7e0" : lastSelected === null ? "7cbc98f8fbc62ae5" : "a06233af8792a806"; const audio = new Audio("https://discord.com/assets/" + sound + ".mp3"); audio.volume = 0.4; void audio.play().catch(() => {}); } lastSelected = id; setSelected(id); setToolbarFilterActive(id !== null); }
     const [playing, setPlaying] = useState<string | null>(null);
     const [error, setError] = useState("");
     const audio = useRef<HTMLAudioElement | null>(null);
@@ -40,6 +45,7 @@ export function VoiceFilters() {
         {selected && <div className="flamingo-active" style={{backgroundColor: voices.find(v=>v.id===selected)?.baseColor, backgroundImage: voices.find(v=>v.id===selected)?.splashGradient}}>
             <img src={voices.find(v=>v.id===selected)?.icon} alt="" />
             <div><small>Voice Filter · Preview</small><strong>{selected==="villain"?"Cyber Boss":voices.find(v=>v.id===selected)?.name}</strong></div>
+            <button aria-label={monitoring?"Stop listening":"Listen to converted voice (Skye test)"} title="Experimental local playback · Skye only · use headphones" disabled={starting || selected !== "skye"} aria-pressed={monitoring} onClick={async()=>{if(monitoring){stopMonitor();setMonitoring(false);return;}setStarting(true);try{await startMonitor();setMonitoring(true);}catch(e){setError(String(e));}finally{setStarting(false);}}}><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">{earPaths[monitoring?1:0].map(d=><path key={d} d={d}/>)}</svg></button>
             <button aria-label="Remove filter" onClick={()=>select(null)}><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fillRule="evenodd" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20ZM8.7 7.3 12 10.6l3.3-3.3 1.4 1.4-3.3 3.3 3.3 3.3-1.4 1.4-3.3-3.3-3.3 3.3-1.4-1.4 3.3-3.3-3.3-3.3 1.4-1.4Z" clipRule="evenodd"/></svg></button>
         </div>}
         {error && <p>{error}</p>}

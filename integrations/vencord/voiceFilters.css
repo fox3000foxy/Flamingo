@@ -57,3 +57,6 @@
 /* Historical splash portrait protrudes above the banner, but ends at its bottom. */
 .flamingo-active { overflow:visible; margin-top:16px; }
 .flamingo-active img { width:104px; height:104px; margin-top:-32px; clip-path:inset(0 0 0 0); position:relative; z-index:1; pointer-events:none; }
+.flamingo-panel .flamingo-active button[aria-pressed] { margin-right:0; }
+.flamingo-panel .flamingo-active button[aria-pressed=true] { color:white; background:#ffffff22; border-radius:6px; }
+.flamingo-panel .flamingo-active button:disabled { opacity:.4; cursor:not-allowed; }
