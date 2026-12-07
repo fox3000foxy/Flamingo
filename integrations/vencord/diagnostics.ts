@@ -17,5 +17,11 @@ export function inspectVoiceBridge() {
     const keys = new Set<string>();
     for (let obj = voice; obj && obj !== Object.prototype; obj = Object.getPrototypeOf(obj))
         for (const key of Object.getOwnPropertyNames(obj)) keys.add(key);
-    return JSON.stringify({ exports: [...keys].sort(), candidates: findAll(m => typeof m === "function" && /setVoiceFilter|setAudioCallback|setTransportOptions|discord_voice|setLocalAudio/.test(Function.prototype.toString.call(m))).slice(0,30).map(m=>Function.prototype.toString.call(m).slice(0,12000)) },null,2);
+    return JSON.stringify({ exports: [...keys].sort(),
+        prototypes: Object.fromEntries(["VoiceConnection","VoiceReplayConnection"].map(name => {
+            const ctor = (voice as any)[name];
+            return [name, ctor?.prototype ? Object.getOwnPropertyNames(ctor.prototype) : []];
+        })),
+        filterCandidates: findAll(m => typeof m === "function" && /applyMediaFilterSettings|startRecordingRawSamples|stopRecordingRawSamples/.test(Function.prototype.toString.call(m))).slice(0,30).map(m => Function.prototype.toString.call(m).slice(0,24000)),
+        candidates: findAll(m => typeof m === "function" && /setVoiceFilter|setAudioCallback|setTransportOptions|discord_voice|setLocalAudio/.test(Function.prototype.toString.call(m))).slice(0,30).map(m=>Function.prototype.toString.call(m).slice(0,12000)) },null,2);
 }
