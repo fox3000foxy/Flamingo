@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Explicit installer; run in Node, never in the renderer.
 const fs=require('node:fs/promises'),path=require('node:path'),crypto=require('node:crypto'),zlib=require('node:zlib');
-const version='v0.1.5-profilage';
+const version='v0.1.5-opti.1';
 async function install(root){
  const os={win32:'win',linux:'linux',darwin:'osx'}[process.platform];
  if(!os||!['x64','arm64'].includes(process.arch)||os==='win'&&process.arch!=='x64')throw Error('Unsupported platform');

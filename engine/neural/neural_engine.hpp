@@ -21,15 +21,20 @@ struct NeuralModels {
  Ort::Session asr{nullptr},pitch{nullptr},energy{nullptr},voc{nullptr};
  explicit NeuralModels(const std::filesystem::path& dir){
   int threads=2; if(const char* value=std::getenv("FLAMINGO_THREADS")) { int n=std::atoi(value); if(n>=1 && n<=8) threads=n; }
-  options.SetIntraOpNumThreads(threads);options.SetInterOpNumThreads(1);
+  auto model_threads=[&](const char* key,int fallback){if(const char* v=std::getenv(key)){int n=std::atoi(v);if(n>=1&&n<=8)return n;}return fallback;};
+  int asr_threads=model_threads("FLAMINGO_ASR_THREADS",threads),voc_threads=model_threads("FLAMINGO_VOC_THREADS",threads),small_threads=model_threads("FLAMINGO_SMALL_THREADS",1);
+  options.SetIntraOpNumThreads(asr_threads);options.SetInterOpNumThreads(1);
+  options.SetGraphOptimizationLevel(GraphOptimizationLevel::ORT_ENABLE_ALL);
   options.AddConfigEntry("session.intra_op.allow_spinning","0"); options.AddConfigEntry("session.inter_op.allow_spinning","0");
   auto start=ProfileClock::now();
   asr=Ort::Session(env,(dir/"asr_large.onnx").c_str(),options);
   if(profile_enabled()) std::fprintf(stderr,"FLM_PROFILE {\"load_asr_ms\":%.3f}\n",profile_ms(start));start=ProfileClock::now();
+  options.SetIntraOpNumThreads(small_threads);
   pitch=Ort::Session(env,(dir/"pitch_small_3.onnx").c_str(),options);
   if(profile_enabled()) std::fprintf(stderr,"FLM_PROFILE {\"load_pitch_ms\":%.3f}\n",profile_ms(start));start=ProfileClock::now();
   energy=Ort::Session(env,(dir/"energy_small_1.onnx").c_str(),options);
   if(profile_enabled()) std::fprintf(stderr,"FLM_PROFILE {\"load_energy_ms\":%.3f}\n",profile_ms(start));start=ProfileClock::now();
+  options.SetIntraOpNumThreads(voc_threads);
   voc=Ort::Session(env,(dir/"vocoder_large_2.onnx").c_str(),options);
   if(profile_enabled()) std::fprintf(stderr,"FLM_PROFILE {\"load_vocoder_ms\":%.3f,\"intra_threads\":%d,\"logical_cpus\":%u,\"ort\":\"%s\"}\n",profile_ms(start),threads,std::thread::hardware_concurrency(),OrtGetApiBase()->GetVersionString());
  }
@@ -46,7 +51,11 @@ struct NeuralEngine {
  std::deque<float> output;
  std::vector<std::vector<float>> states;
  std::vector<std::vector<int64_t>> shapes;
- std::vector<std::string> stateNames;
+ std::vector<std::string> stateNames, outputNames;
+ std::vector<const char*> inputNames, outputPointers;
+ std::vector<size_t> stateOutputIndices;
+ std::array<float,4096> embeddingFrames;
+ std::vector<Ort::Value> vals;
  NeuralEngine(const std::filesystem::path& dir,const char* emb,float target):models(shared_models(dir)),asr(models.asr),pitch(models.pitch),energy(models.energy),voc(models.voc),preset(emb,target){
   Ort::AllocatorWithDefaultOptions alloc;
   for(size_t i=0;i<voc.GetInputCount();i++){
@@ -56,11 +65,18 @@ struct NeuralEngine {
    size_t count=1;for(auto x:shape){if(x<=0)throw std::runtime_error("dynamic state");count*=x;}
    stateNames.push_back(n);shapes.push_back(shape);states.emplace_back(count,0.f);
   }
+  inputNames={"asr","pitch","emb","energy","vuv"};
+  for(auto& n:stateNames){inputNames.push_back(n.c_str());stateOutputIndices.push_back(n=="phase"?1:2+std::stoul(n.substr(4)));}
+  for(size_t i=0;i<voc.GetOutputCount();i++)outputNames.emplace_back(voc.GetOutputNameAllocated(i,alloc).get());
+  for(auto& n:outputNames)outputPointers.push_back(n.c_str());
+  for(int j=0;j<8;j++)std::copy(preset.embedding.begin(),preset.embedding.end(),embeddingFrames.begin()+j*512);
+  vals.reserve(inputNames.size());
+  pending.reserve(2560);
  }
  Ort::Value tensor(float* p,size_t n,std::initializer_list<int64_t> shape){return Ort::Value::CreateTensor<float>(mem,p,n,shape.begin(),shape.size());}
  std::vector<float> process(std::array<float,2560> block){
   auto total=ProfileClock::now();auto cpu=std::clock();
-  history.insert(history.end(),block.begin(),block.end());if(history.size()>6400)history.erase(history.begin(),history.end()-6400);
+  std::move(history.begin()+2560,history.end(),history.begin());std::copy(block.begin(),block.end(),history.end()-2560);
   if(history.size()<6400)return {};
   const char* audio[]={"audio"};const char* pn[]={"f0","con"};const char* en[]={"energy"};const char* an[]={"actual_input_1"};const char* ao[]={"output1"};
   auto b=tensor(block.data(),2560,{1,2560});
@@ -73,19 +89,17 @@ struct NeuralEngine {
   std::array<float,8> f,c;std::array<float,24> eg;
   std::copy_n(p[0].GetTensorData<float>(),8,f.begin());std::copy_n(p[1].GetTensorData<float>(),8,c.begin());std::copy_n(e[0].GetTensorData<float>(),24,eg.begin());
   auto r=conditioning.process(f,c,eg,preset.target);
-  std::array<float,4096> em;for(int j=0;j<8;j++)std::copy(preset.embedding.begin(),preset.embedding.end(),em.begin()+j*512);
-  std::vector<const char*> names={"asr","pitch","emb","energy","vuv"};std::vector<Ort::Value> vals;
+  vals.clear();
   vals.push_back(tensor(h[0].GetTensorMutableData<float>()+8*256,2048,{1,8,256}));
-  vals.push_back(tensor(r.pitch.data(),8,{1,1,8}));vals.push_back(tensor(em.data(),4096,{1,8,512}));vals.push_back(tensor(r.energy.data(),24,{1,8,3}));vals.push_back(tensor(r.vuv.data(),8,{1,8,1}));
-  for(size_t i=0;i<states.size();i++){names.push_back(stateNames[i].c_str());vals.push_back(Ort::Value::CreateTensor<float>(mem,states[i].data(),states[i].size(),shapes[i].data(),shapes[i].size()));}
-  Ort::AllocatorWithDefaultOptions alloc;std::vector<std::string> os;std::vector<const char*> on;
-  for(size_t i=0;i<voc.GetOutputCount();i++)os.emplace_back(voc.GetOutputNameAllocated(i,alloc).get());for(auto& n:os)on.push_back(n.c_str());
+  vals.push_back(tensor(r.pitch.data(),8,{1,1,8}));vals.push_back(tensor(embeddingFrames.data(),4096,{1,8,512}));vals.push_back(tensor(r.energy.data(),24,{1,8,3}));vals.push_back(tensor(r.vuv.data(),8,{1,8,1}));
+  for(size_t i=0;i<states.size();i++){vals.push_back(Ort::Value::CreateTensor<float>(mem,states[i].data(),states[i].size(),shapes[i].data(),shapes[i].size()));}
   auto prepare_ms=profile_ms(t);t=ProfileClock::now();
-  auto y=voc.Run(Ort::RunOptions{nullptr},names.data(),vals.data(),vals.size(),on.data(),on.size());
+  auto y=voc.Run(Ort::RunOptions{nullptr},inputNames.data(),vals.data(),vals.size(),outputPointers.data(),outputPointers.size());
   auto voc_ms=profile_ms(t);t=ProfileClock::now();
-  for(size_t i=0;i<states.size();i++){size_t j=stateNames[i]=="phase"?1:2+std::stoul(stateNames[i].substr(4));auto n=y[j].GetTensorTypeAndShapeInfo().GetElementCount();if(n!=states[i].size())throw std::runtime_error("state shape mismatch");std::copy_n(y[j].GetTensorData<float>(),n,states[i].begin());}
+  for(size_t i=0;i<states.size();i++){size_t j=stateOutputIndices[i];auto n=y[j].GetTensorTypeAndShapeInfo().GetElementCount();if(n!=states[i].size())throw std::runtime_error("state shape mismatch");std::copy_n(y[j].GetTensorData<float>(),n,states[i].begin());}
   auto n=y[0].GetTensorTypeAndShapeInfo().GetElementCount();auto q=y[0].GetTensorData<float>();auto result=std::vector<float>(q,q+n);
   if(profile_enabled()) std::fprintf(stderr,"FLM_PROFILE {\"audio_ms\":160,\"total_ms\":%.3f,\"asr_ms\":%.3f,\"pitch_ms\":%.3f,\"energy_ms\":%.3f,\"wait_ms\":%.3f,\"parallel_ms\":%.3f,\"prepare_ms\":%.3f,\"vocoder_ms\":%.3f,\"post_ms\":%.3f,\"clock_ms\":%.3f}\n",profile_ms(total),asr_ms,pitch_ms,energy_ms,wait_ms,parallel_ms,prepare_ms,voc_ms,profile_ms(t),1000.0*(std::clock()-cpu)/CLOCKS_PER_SEC);
+  vals.clear();
   return result;
  }
  std::vector<float> stream(const float* input,size_t n,size_t outCount){
