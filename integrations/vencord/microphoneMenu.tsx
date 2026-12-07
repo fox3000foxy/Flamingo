@@ -1,12 +1,12 @@
 import { addContextMenuPatch, removeContextMenuPatch, NavContextMenuPatchCallback } from "@api/ContextMenu";
-import { Menu, useState, MediaEngineStore, ContextMenuApi } from "@webpack/common";
+import { Menu, useStateFromStores, MediaEngineStore, FluxDispatcher, ContextMenuApi } from "@webpack/common";
 import { VoiceFilters } from "./VoiceFilters";
 import type { ReactElement } from "react";
 
 function MicrophonePanel({original}: {original: Array<ReactElement<any> | null>}) {
 
-    const [device, setDevice] = useState(() => MediaEngineStore.getInputDeviceId());
-    const devices = Object.values(MediaEngineStore.getInputDevices()) as Array<{id:string;name:string}>;
+    const device = useStateFromStores([MediaEngineStore], () => MediaEngineStore.getInputDeviceId());
+    const devices = Object.values(useStateFromStores([MediaEngineStore], () => MediaEngineStore.getInputDevices())) as Array<{id:string;name:string}>;
     return <div className="flamingo-menu">
         <VoiceFilters />
         <div className="flamingo-footer">
@@ -15,16 +15,21 @@ function MicrophonePanel({original}: {original: Array<ReactElement<any> | null>}
                 ContextMenuApi.openContextMenu(e, () => <Menu.Menu navId="flamingo-input-devices" onClose={ContextMenuApi.closeContextMenu}>
                     {devices.map(d=><Menu.MenuRadioItem key={d.id} id={d.id} group="flamingo-input" label={d.name} checked={device===d.id} action={()=>{
                         const action=findDeviceAction();
-                        if(action){action.setInputDevice(d.id);setDevice(d.id);}
+                        if(action) action.setInputDevice(d.id);
+                        else void FluxDispatcher.dispatch({type:"AUDIO_SET_INPUT_DEVICE",id:d.id});
                     }}/>)}
                 </Menu.Menu>);
             }}><svg className="flamingo-mic-icon" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10h2v2a5 5 0 0 0 10 0v-2h2v2a7 7 0 0 1-6 6.93V22h-2v-3.07A7 7 0 0 1 5 12Z"/></svg><span className="flamingo-device-label">{devices.find(d=>d.id===device)?.name ?? "Default Microphone"}</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
             <button aria-label="Audio settings" onClick={e=>{
                 e.stopPropagation();
-                ContextMenuApi.openContextMenu(e, () => <Menu.Menu navId="flamingo-audio-settings" onClose={ContextMenuApi.closeContextMenu}>{original}</Menu.Menu>);
+                ContextMenuApi.openContextMenu(e, () => <OriginalSettings original={original} />);
             }}>⋮</button>
         </div>
     </div>;
+}
+function OriginalSettings({original}: {original: Array<ReactElement<any> | null>}) {
+    useStateFromStores([MediaEngineStore], () => MediaEngineStore.getActiveInputProfile());
+    return <Menu.Menu navId="flamingo-audio-settings" onClose={ContextMenuApi.closeContextMenu}>{original}</Menu.Menu>;
 }
 import { findByProps } from "@webpack";
 function findDeviceAction() { return findByProps("setInputDevice", "setOutputDevice") as {setInputDevice(id:string):void} | undefined; }
