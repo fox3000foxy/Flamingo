@@ -38,12 +38,15 @@ const { join } = require("node:path");
 const port = process.parentPort;
 const root = process.argv[2];
 let engine, session;
+function mark(stage) { port.postMessage({stage}); }
 port.on("message", ({data: {id, op, pcm}}) => {
  let stage = "load addon";
  try {
   if (op === "init") {
+   mark("load addon");
    engine ??= require(join(__dirname, "flamingo.node"));
    stage = "create Skye session";
+   mark(stage);
    if (session) engine.close(session);
    session = engine.create("skye", [join(root,"onnx"),join(root,"vector_05.f32"),join(root,"resampler-tables.bin")]);
    port.postMessage({id,result:true});
@@ -60,13 +63,15 @@ port.on("message", ({data: {id, op, pcm}}) => {
         if (event.sender.isDestroyed()) throw new Error("Discord window closed");
         const w = worker = utilityProcess.fork(entry, [root], { serviceName: "Flamingo native engine" });
         owner = event.sender.id;
-        w.on("message", ({ id, result, error }) => {
+        let stage = "startup";
+        w.on("message", ({ id, result, error, stage: reportedStage }) => {
+            if (reportedStage) { stage = reportedStage; return; }
             const p = pending.get(id); if (!p) return;
             pending.delete(id);
             if (error) p.reject(new Error(error)); else p.resolve(result);
         });
         
-        w.on("exit", code => { if (worker === w) shutdown(new Error("Flamingo isolated process exited: " + code)); });
+        w.on("exit", code => { if (worker === w) shutdown(new Error("Flamingo isolated process exited at " + stage + ": " + code)); });
         event.sender.once("destroyed", () => { if (worker === w) shutdown(); });
     }
     }
