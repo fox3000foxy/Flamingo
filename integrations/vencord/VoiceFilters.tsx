@@ -1,3 +1,4 @@
+import { setToolbarFilterActive } from "./toolbarIcon";
 import { useState, useEffect, useRef } from "@webpack/common";
 import "./voiceFilters.css";
 import { voices } from "./voices";
@@ -8,7 +9,7 @@ let lastSelected: string | null = null;
 export function VoiceFilters() {
     const [selected, setSelected] = useState<string | null>(lastSelected);
     const [query, setQuery] = useState("");
-    function select(id: string | null) { lastSelected = id; setSelected(id); }
+    function select(id: string | null) { lastSelected = id; setSelected(id); setToolbarFilterActive(id !== null); }
     const [playing, setPlaying] = useState<string | null>(null);
     const [error, setError] = useState("");
     const audio = useRef<HTMLAudioElement | null>(null);
