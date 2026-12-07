@@ -57,7 +57,18 @@ export async function startMonitor(effect: string, onStopped: (error?: string) =
             out.fill(0);
             if (closed) return;
             input.push(...e.inputBuffer.getChannelData(0));
-            if (input.length > 48000) { stopMonitor(); onStopped("Playback cannot keep up · RTF " + (processed ? (elapsed / (processed / 48)).toFixed(2) : "pending") + " · C++ " + (processed ? (nativeMs / (processed / 48)).toFixed(2) : "pending") + " · IPC " + (processed ? ((elapsed-nativeMs) / (processed / 48)).toFixed(2) : "pending") + " · backlog " + Math.round(input.length / 48) + " ms"); return; }
+            if (input.length > 48000) {
+                // Bound latency without stopping playback; prefer dropping quiet chunks.
+                const chunk = 7680;
+                let best = 0, bestEnergy = Infinity;
+                for (let offset = 0; offset + chunk <= input.length; offset += chunk) {
+                    let energy = 0;
+                    for (let i = offset; i < offset + chunk; i++) energy += input[i] * input[i];
+                    if (energy < bestEnergy) { best = offset; bestEnergy = energy; }
+                }
+                input.splice(best, chunk);
+                console.debug("Flamingo monitor: dropped queued audio", { rtf: processed ? elapsed / (processed / 48) : 0, nativeRtf: processed ? nativeMs / (processed / 48) : 0, backlogMs: input.length / 48 });
+            }
             if (output.length >= 15360) primed = true;
             if (primed && output.length >= out.length) out.set(output.splice(0,out.length));
             else primed = false;
