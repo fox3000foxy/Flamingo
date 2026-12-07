@@ -62,5 +62,30 @@ async function installModels(root) {
   }finally{await fs.rm(stage,{force:true});}
  }
 }
-module.exports={install,installModels};
+const auxiliary = {
+  "resampler-tables.bin": "fa2b7d385099e7a89d9e0d12ab4ae65f0006cc98617f9a186b78698520ed5780",
+  "vector_01.f32": "77669934b2c3ab26c4c121817138723dd29dbec8446663479c8231539352695b",
+  "vector_02.f32": "8f231feac6c23e4eaf4986e101e37d1007267bbe4801a3fa8c01bff167d1cd62",
+  "vector_03.f32": "405f3adea839e9c14550c953e1f9dea4a31aab0b1fcaf47a57693999abaa2aca",
+  "vector_04.f32": "fc283c8a8df99c41f221760d8fd99b3952460d682a072863cee14678ce9e85b3",
+  "vector_05.f32": "0312ade51feee0f6986f5195a463f56f323b65a1ac2cba5e87491acc7cae0b85",
+  "vector_06.f32": "74965d04a22448af2dc263ebaf3fa5502f86c38b8b77429882dfbc253041e393",
+  "vector_07.f32": "6efb4904da704ec2eecd07975f30aa6ad2afe2e98640e38a6db745a79f96a633",
+  "vector_08.f32": "24534d72a62b9bd4732bca2dcf58d26184379f2cabe1c9422acf4c2c157aa603",
+  "vector_09.f32": "d7b25370b7754671eeb332af6380390c8dc5bd5ef067a354bda2432538394ab2"
+};
+async function installAuxiliary(root){
+ await fs.mkdir(root,{recursive:true});
+ for(const [name,expected] of Object.entries(auxiliary)){
+  const target=path.join(root,name);
+  try{if(crypto.createHash('sha256').update(await fs.readFile(target)).digest('hex')===expected)continue;}catch(e){if(e.code!=='ENOENT')throw e;}
+  const response=await fetch('https://raw.githubusercontent.com/fox3000foxy/Flamingo/main/assets/'+name,{signal:AbortSignal.timeout(30000)});
+  if(!response.ok)throw Error('Asset '+name+': '+response.status);
+  const data=Buffer.from(await response.arrayBuffer());
+  if(crypto.createHash('sha256').update(data).digest('hex')!==expected)throw Error('Asset checksum mismatch: '+name);
+  const stage=target+'.'+crypto.randomUUID()+'.part';
+  try{await fs.writeFile(stage,data,{flag:'wx'});await fs.rename(stage,target);}finally{await fs.rm(stage,{force:true});}
+ }
+}
+module.exports={install,installModels,installAuxiliary};
 if(require.main===module)install(process.argv[2]||path.resolve('flamingo-runtime')).then(console.log,e=>{console.error(e);process.exitCode=1});
