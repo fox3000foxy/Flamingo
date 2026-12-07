@@ -41,3 +41,8 @@
 .flamingo-active small { font-size:11px; opacity:.75; }
 .flamingo-active strong { font-size:15px; font-weight:500; }
 .flamingo-panel .flamingo-active button { font-size:23px; margin-right:16px; }
+.flamingo-footer { display:flex; gap:8px; padding:8px 8px 4px; }
+.flamingo-footer select,.flamingo-footer button { background:var(--background-mod-subtle,#29292f); color:var(--text-normal); border:0; border-radius:6px; min-height:40px; }
+.flamingo-footer select { flex:1; min-width:0; padding:0 12px; }
+.flamingo-footer button { width:40px; font-size:24px; cursor:pointer; }
+.flamingo-original { max-height:220px; overflow:auto; }
