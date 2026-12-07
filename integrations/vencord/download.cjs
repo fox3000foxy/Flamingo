@@ -35,5 +35,32 @@ async function install(root){
   await fs.rename(stage,target);return target;
  }finally{await fs.rm(stage,{recursive:true,force:true})}
 }
-module.exports={install};
+const models = {
+  "asr_large": "https://cdn.discordapp.com/assets/content/6a2872a6ee54842f160b05ba2cbf0b37d328d71243f9f4e9ac33f50e793886b7.onnx",
+  "pitch_small_3": "https://cdn.discordapp.com/assets/content/a9148eceeea48b1cc3c0ae66bec7c64de092f60e75506be135d2e439967d3e00.onnx",
+  "vocoder_large_2": "https://cdn.discordapp.com/assets/content/d8d584b5161eaddee7bb621f37dc0a737486a4fe1f1c3a1548f6cddcc0f714b9.onnx",
+  "energy_small_1": "https://cdn.discordapp.com/assets/content/da5d5c5cc5cbff87eaac96c5c7c291d3a506fb623bb13ee9bdcd9382e5d54666.onnx"
+};
+async function installModels(root) {
+ const dir=path.join(root,'onnx');
+ await fs.mkdir(dir,{recursive:true});
+ for(const [name,url] of Object.entries(models)){
+  const target=path.join(dir,name+'.onnx'), expected=url.split('/').pop().split('.')[0];
+  async function digest(file){
+   const hash=crypto.createHash('sha256');
+   for await(const chunk of require('node:fs').createReadStream(file))hash.update(chunk);
+   return hash.digest('hex');
+  }
+  try{if(await digest(target)===expected)continue;}catch(e){if(e.code!=='ENOENT')throw e;}
+  const stage=target+'.'+crypto.randomUUID()+'.part';
+  try{
+   const response=await fetch(url,{signal:AbortSignal.timeout(600000)});
+   if(!response.ok||!response.body)throw Error('Discord CDN '+name+': '+response.status);
+   await require('node:stream/promises').pipeline(require('node:stream').Readable.fromWeb(response.body),require('node:fs').createWriteStream(stage,{flags:'wx'}));
+   if(await digest(stage)!==expected)throw Error('ONNX checksum mismatch: '+name);
+   await fs.rename(stage,target);
+  }finally{await fs.rm(stage,{force:true});}
+ }
+}
+module.exports={install,installModels};
 if(require.main===module)install(process.argv[2]||path.resolve('flamingo-runtime')).then(console.log,e=>{console.error(e);process.exitCode=1});

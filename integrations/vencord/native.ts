@@ -6,7 +6,7 @@ import { Worker } from "node:worker_threads";
 import type { IpcMainInvokeEvent } from "electron";
 
 // Bundled by esbuild into the Electron main process.
-const { install } = require("./download.cjs") as { install(root: string): Promise<string> };
+const { install, installModels } = require("./download.cjs") as { install(root: string): Promise<string>; installModels(root: string): Promise<void> };
 let installation: Promise<string> | undefined;
 let worker: Worker | undefined;
 let owner: number | undefined;
@@ -23,7 +23,7 @@ async function request(event: IpcMainInvokeEvent, op: string, pcm?: Float32Array
     if (owner !== undefined && owner !== event.sender.id) throw new Error("Flamingo already in use");
     if (!worker) {
         const root = join(app.getPath("userData"), "flamingo");
-        const runtime = await (installation ??= install(root).finally(() => { installation = undefined; }));
+        const runtime = await (installation ??= install(root).then(async runtime => { await installModels(root); return runtime; }).finally(() => { installation = undefined; }));
         if (event.sender.isDestroyed()) throw new Error("Discord window closed");
         if (owner !== undefined && owner !== event.sender.id) throw new Error("Flamingo already in use");
         if (!worker) {
