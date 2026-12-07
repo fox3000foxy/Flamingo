@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { app } from "electron";
-import { access, readFile } from "node:fs/promises";
+import { app, utilityProcess } from "electron";
+import { access, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { Worker } from "node:worker_threads";
+import type { UtilityProcess } from "electron";
 import type { IpcMainInvokeEvent } from "electron";
 
 // Bundled by esbuild into the Electron main process.
 const { install, installModels, installAuxiliary } = require("./download.cjs") as { install(root: string): Promise<string>; installModels(root: string): Promise<void>; installAuxiliary(root: string): Promise<void> };
 let installation: Promise<string> | undefined;
-let worker: Worker | undefined;
+let worker: UtilityProcess | undefined;
 let owner: number | undefined;
 let next = 0;
 const pending = new Map<number, { resolve: (value: any) => void; reject: (error: Error) => void }>();
@@ -17,7 +17,7 @@ function shutdown(error = new Error("Flamingo stopped")) {
     worker = undefined; owner = undefined;
     for (const p of pending.values()) p.reject(error);
     pending.clear();
-    void old?.terminate();
+    old?.kill();
 }
 async function request(event: IpcMainInvokeEvent, op: string, pcm?: Float32Array): Promise<any> {
     if (owner !== undefined && owner !== event.sender.id) throw new Error("Flamingo already in use");
@@ -32,17 +32,41 @@ async function request(event: IpcMainInvokeEvent, op: string, pcm?: Float32Array
             catch { throw new Error("Native runtime installed; missing Skye asset: " + asset); }
         }
         if (worker) return request(event, op, pcm);
-        const source = await readFile(join(runtime, "worker.cjs"), "utf8");
+        const entry = join(runtime, "isolated-engine.cjs");
+        await writeFile(entry, `
+const { join } = require("node:path");
+const port = process.parentPort;
+const root = process.argv[2];
+let engine, session;
+port.on("message", ({data: {id, op, pcm}}) => {
+ let stage = "load addon";
+ try {
+  if (op === "init") {
+   engine ??= require(join(__dirname, "flamingo.node"));
+   stage = "create Skye session";
+   if (session) engine.close(session);
+   session = engine.create("skye", [join(root,"onnx"),join(root,"vector_05.f32"),join(root,"resampler-tables.bin")]);
+   port.postMessage({id,result:true});
+  } else if (op === "process") {
+   stage = "process audio";
+   if (!session) throw Error("No session");
+   engine.process(session,pcm);
+   port.postMessage({id,result:pcm});
+  }
+ } catch(e) { port.postMessage({id,error:stage+": "+String(e)}); }
+});
+`);
         if (worker) return request(event, op, pcm);
-        const w = worker = new Worker(source.replace("join(root,'flamingo.node')", JSON.stringify(join(runtime, "flamingo.node"))), { eval: true, workerData: root });
+        if (event.sender.isDestroyed()) throw new Error("Discord window closed");
+        const w = worker = utilityProcess.fork(entry, [root], { serviceName: "Flamingo native engine" });
         owner = event.sender.id;
         w.on("message", ({ id, result, error }) => {
             const p = pending.get(id); if (!p) return;
             pending.delete(id);
             if (error) p.reject(new Error(error)); else p.resolve(result);
         });
-        w.on("error", e => { if (worker === w) shutdown(e instanceof Error ? e : new Error(String(e))); });
-        w.on("exit", () => { if (worker === w) shutdown(); });
+        
+        w.on("exit", code => { if (worker === w) shutdown(new Error("Flamingo isolated process exited: " + code)); });
         event.sender.once("destroyed", () => { if (worker === w) shutdown(); });
     }
     }
