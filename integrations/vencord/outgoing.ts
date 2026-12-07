@@ -18,14 +18,17 @@ const worklet = `
 class FlamingoOutgoing extends AudioWorkletProcessor {
     constructor() {
         super(); this.mode = false; this.input = new Float32Array(7680);
-        this.pos = 0; this.queue = []; this.offset = 0; this.available = 0; this.primed = false;
+        this.pos = 0; this.queue = []; this.offset = 0; this.available = 0; this.primed = false; this.last = 0; this.underrun = 0; this.dropped = 0; this.ticks = 0; this.last = 0;
         this.port.onmessage = ({data}) => {
             if (data.mode !== undefined) {
                 this.mode = data.mode; this.pos = 0; this.queue = []; this.offset = 0;
                 this.available = 0; this.primed = false;
             } else if (data.pcm && this.mode) {
                 this.queue.push(data.pcm); this.available += data.pcm.length;
-                if (this.available > 48000) { this.queue = [data.pcm]; this.offset = 0; this.available = data.pcm.length; this.primed = false; }
+                while (this.available > 96000 && this.queue.length > 1) {
+                    const n = this.queue[0].length - this.offset;
+                    this.queue.shift(); this.offset = 0; this.available -= n; this.dropped += n;
+                }
             }
         };
     }
@@ -41,13 +44,19 @@ class FlamingoOutgoing extends AudioWorkletProcessor {
                 this.input = new Float32Array(7680); this.pos = 0;
             }
         }
-        if (this.available >= 15360) this.primed = true;
-        if (this.primed && this.available >= out.length) {
+        if (this.available >= 23040) this.primed = true;
+        if (this.primed) {
             for (let i = 0; i < out.length; i++) {
-                out[i] = this.queue[0][this.offset++]; this.available--;
+                if (!this.available) { this.underrun++; this.last *= 0.97; out[i] = this.last; continue; }
+                const sample = this.queue[0][this.offset++]; this.available--;
+                this.last = sample; out[i] = sample;
                 if (this.offset === this.queue[0].length) { this.queue.shift(); this.offset = 0; }
             }
-        } else this.primed = false;
+        }
+        if (++this.ticks >= 375) {
+            this.port.postMessage({stats:true, underrunMs:this.underrun/48, outputDroppedMs:this.dropped/48, bufferedMs:this.available/48});
+            this.ticks = 0;
+        }
         return true;
     }
 }
@@ -76,6 +85,7 @@ export function startOutgoing() {
             const stopTrack = track.stop.bind(track);
             let closed = false, busy = false, revision = 0;
             let queue: Float32Array[] = [];
+            let dropped = 0, processed = 0, elapsed = 0;
             const refresh = () => { revision++; queue = []; node.port.postMessage({mode:!!effect}); };
             const close = () => {
                 if (closed) return;
@@ -96,7 +106,9 @@ export function startOutgoing() {
                             if (closed || ticket !== revision) return;
                             await native().initialize();
                             if (closed || ticket !== revision) return;
+                            const started = performance.now();
                             const result = await native().processAudio(pcm,id);
+                            elapsed += performance.now()-started; processed += pcm.length;
                             if (!closed && ticket === revision) node.port.postMessage({pcm:result.pcm});
                         });
                         serial = task;
@@ -107,8 +119,19 @@ export function startOutgoing() {
             }
             node.port.onmessage = ({data}) => {
                 if (closed || !effect) return;
+                if (data.stats) {
+                    console.info("Flamingo stream", {...data, effect, inputDroppedMs:dropped/48, inputBacklogMs:queue.length*160, rtf:processed ? elapsed/(processed/48) : 0});
+                    return;
+                }
                 queue.push(data);
-                if (queue.length > 5) queue.shift();
+                if (queue.length > 12) {
+                    let quietest = 0, minimum = Infinity;
+                    for (let j=0;j<queue.length;j++) {
+                        let energy=0; for (const x of queue[j]) energy+=x*x;
+                        if (energy<minimum) { minimum=energy; quietest=j; }
+                    }
+                    dropped += queue[quietest].length; queue.splice(quietest,1);
+                }
                 void pump();
             };
             refresh();
