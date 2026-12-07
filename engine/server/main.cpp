@@ -4,6 +4,7 @@
 #include <cstring>
 #include <chrono>
 #include <array>
+#include <vector>
 #include <string>
 #include <filesystem>
 #ifdef _WIN32
@@ -28,8 +29,21 @@ int main(int argc,char** argv) {
  while(std::fread(&count,4,1,stdin)==1){
   if(count==0)break;
   unsigned effect=count>>24; count &= 0xffffff;
-  if(effect>2)break;
-  if(effect!=last){flamingo_destroy(dsp);dsp=nullptr;last=effect;if(effect)dsp=flamingo_create(effect==1?"cave":"megaphone",nullptr,0);}
+  if(effect>8)break;
+  if(effect!=last){
+   flamingo_destroy(dsp);dsp=nullptr;last=effect;
+   const char* names[]={"skye","cave","megaphone","space-bunny","robot","deepfried","villain","ghost","tunes"};
+   std::vector<std::string> files;
+   if(effect>=3 && effect<=6){
+    for(auto name:{"native-fft-forward.bin","native-analysis.bin","native-overlap.bin","native-rings.bin"})files.push_back((root/"dsp"/name).string());
+    if(effect==4)files.push_back((root/"dsp"/"native-res.bin").string());
+    if(effect==6)for(auto name:{"fft-twiddle.bin","detector-window.bin"})files.push_back((root/"dsp"/name).string());
+   }
+   if(effect==7)files.push_back((root/"dsp"/"tables.bin").string());
+   if(effect==8)for(auto name:{"native-tables.bin","native-filter.bin"})files.push_back((root/"dsp"/name).string());
+   std::vector<const char*> args;for(auto& file:files)args.push_back(file.c_str());
+   if(effect)dsp=flamingo_create(names[effect],args.data(),args.size());
+  }
   auto* active=effect?dsp:session; if(!active)break;
   if(count>pcm.size() || count%480 || std::fread(pcm.data(),4,count,stdin)!=count)break;
   auto t=std::chrono::steady_clock::now();

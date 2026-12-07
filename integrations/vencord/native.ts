@@ -64,7 +64,7 @@ export async function processAudio(event:IpcMainInvokeEvent,pcm:Float32Array, ef
     if(owner!==event.sender.id||!ready)throw Error("Initialize Flamingo first");
     await ready;
     if(!child||owner!==event.sender.id||pending)throw Error("Flamingo unavailable or busy");
-    const id = ["skye","cave","megaphone"].indexOf(effect); if(id<0)throw Error("Unsupported filter");
+    const id = ["skye","cave","megaphone","space_bunny","robot","deepfried","villain","ghost","tunes"].indexOf(effect); if(id<0)throw Error("Unsupported filter");
     const frame=Buffer.alloc(4+pcm.byteLength);frame.writeUInt32LE(pcm.length | (id << 24));Buffer.from(pcm.buffer,pcm.byteOffset,pcm.byteLength).copy(frame,4);
     return new Promise<{pcm:Float32Array; nativeMs:number}>((resolve,reject)=>{
         pending={count:pcm.length,resolve,reject,timer:setTimeout(()=>shutdown(Error("Flamingo audio timeout")),15000)};

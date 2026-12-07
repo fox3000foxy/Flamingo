@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Explicit installer; run in Node, never in the renderer.
 const fs=require('node:fs/promises'),path=require('node:path'),crypto=require('node:crypto'),zlib=require('node:zlib');
-const version='v0.1.3';
+const version='v0.1.4';
 async function install(root){
  const os={win32:'win',linux:'linux',darwin:'osx'}[process.platform];
  if(!os||!['x64','arm64'].includes(process.arch)||os==='win'&&process.arch!=='x64')throw Error('Unsupported platform');
@@ -59,12 +59,23 @@ async function installModels(root) {
    if(!response.ok||!response.body)throw Error('Discord CDN '+name+': '+response.status);
    await require('node:stream/promises').pipeline(require('node:stream').Readable.fromWeb(response.body),require('node:fs').createWriteStream(stage,{flags:'wx'}));
    if(await digest(stage)!==expected)throw Error('ONNX checksum mismatch: '+name);
-   if(process.platform!=='win32')await fs.chmod(path.join(stage,exe),0o755);
+   
   await fs.rename(stage,target);
   }finally{await fs.rm(stage,{force:true});}
  }
 }
 const auxiliary = {
+  "dsp/detector-window.bin": "df5f8d88e64a70f7618c585ac0a6486e80710ef533cec31c38bd60237db931df",
+  "dsp/fft-twiddle.bin": "efd303a3e564e1d4a067f962e49af6b30597dcb80fb4a808240dc51bc8d87abb",
+  "dsp/native-analysis.bin": "faee65c5088ec1bb30b7462bb624f8bab7bd87f3a8260e6d8a691e894f841f10",
+  "dsp/native-fft-forward.bin": "884c271196eded4447195289c50c63b8184ca7c330d9a6d6e6785c7b0e617d96",
+  "dsp/native-filter.bin": "944604cbea824ba2bc34ec62b62bf72d86b1aaf83c9aeff36579c4eb8af09f99",
+  "dsp/native-overlap.bin": "e6146d3c8c5e7e96962802dc0583cc9addfc1f4c5e4a08b9b5fcc15d0e37d620",
+  "dsp/native-res.bin": "669aa23f5dc97242bc31f2f13b1c52934e57d486e1ff67979979501d78a72a76",
+  "dsp/native-rings.bin": "f37dca44ef78dc086e99bdf1cbf0b76990ccb1542725644dc653be6c42dda4e3",
+  "dsp/native-tables.bin": "9c51324430bd1e01a354b1ca07f39af92b53c39f51c60830f7f5065eabf19c82",
+  "dsp/tables.bin": "1876e557be1b34bb314af4894ba7d3ee434a49c043373bf8aa136157af50984c",
+
   "resampler-tables.bin": "fa2b7d385099e7a89d9e0d12ab4ae65f0006cc98617f9a186b78698520ed5780",
   "vector_01.f32": "77669934b2c3ab26c4c121817138723dd29dbec8446663479c8231539352695b",
   "vector_02.f32": "8f231feac6c23e4eaf4986e101e37d1007267bbe4801a3fa8c01bff167d1cd62",
@@ -80,13 +91,14 @@ async function installAuxiliary(root){
  await fs.mkdir(root,{recursive:true});
  for(const [name,expected] of Object.entries(auxiliary)){
   const target=path.join(root,name);
+  await fs.mkdir(path.dirname(target),{recursive:true});
   try{if(crypto.createHash('sha256').update(await fs.readFile(target)).digest('hex')===expected)continue;}catch(e){if(e.code!=='ENOENT')throw e;}
   const response=await fetch('https://raw.githubusercontent.com/fox3000foxy/Flamingo/main/assets/'+name,{signal:AbortSignal.timeout(30000)});
   if(!response.ok)throw Error('Asset '+name+': '+response.status);
   const data=Buffer.from(await response.arrayBuffer());
   if(crypto.createHash('sha256').update(data).digest('hex')!==expected)throw Error('Asset checksum mismatch: '+name);
   const stage=target+'.'+crypto.randomUUID()+'.part';
-  try{await fs.writeFile(stage,data,{flag:'wx'});if(process.platform!=='win32')await fs.chmod(path.join(stage,exe),0o755);
+  try{await fs.writeFile(stage,data,{flag:'wx'});
   await fs.rename(stage,target);}finally{await fs.rm(stage,{force:true});}
  }
 }
