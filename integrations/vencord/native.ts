@@ -31,7 +31,7 @@ export function initialize(event: IpcMainInvokeEvent, threads?: number) {
         await installModels(root); await installAuxiliary(root);
         if(ticket !== epoch || event.sender.isDestroyed()) throw Error("Startup cancelled");
         return new Promise<boolean>((resolve,reject) => {
-            const w = child = spawn(join(runtime, process.platform === "win32" ? "flamingo-server.exe" : "flamingo-server"), [root], {cwd:runtime, windowsHide:true, env:{...process.env, FLAMINGO_THREADS:String(n), FLAMINGO_PROFILE:"1"}});
+            const w = child = spawn(join(runtime, process.platform === "win32" ? "flamingo-server.exe" : "flamingo-server"), [root], {cwd:runtime, windowsHide:true, env:{...process.env, FLAMINGO_THREADS:String(n), FLAMINGO_PROFILE:"1", FLAMINGO_PIPELINE:"1"}});
             let initialized = false;
             const timer = setTimeout(()=>fail(Error("Flamingo startup timeout")),120000);
             function fail(e:Error) { clearTimeout(timer); reject(e); if(child===w) shutdown(e); }
