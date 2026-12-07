@@ -9,7 +9,7 @@ let ready: Promise<boolean> | undefined;
 let owner: number | undefined;
 let epoch = 0;
 let buffer = Buffer.alloc(0);
-let pending: {count:number; resolve:(v:Float32Array)=>void; reject:(e:Error)=>void; timer:ReturnType<typeof setTimeout>} | undefined;
+let pending: {count:number; resolve:(v:{pcm:Float32Array; nativeMs:number})=>void; reject:(e:Error)=>void; timer:ReturnType<typeof setTimeout>} | undefined;
 function shutdown(error = new Error("Flamingo stopped")) {
     epoch++; ready = undefined; owner = undefined;
     const old = child; child = undefined; buffer = Buffer.alloc(0);
@@ -47,10 +47,11 @@ export function initialize(event: IpcMainInvokeEvent) {
                 const count=buffer.readUInt32LE(0);
                 if(!pending || count!==pending.count){fail(Error("Invalid Flamingo response"));return;}
                 if(buffer.length<8+count*4)return;
+                const nativeMs=buffer.readFloatLE(4);
                 const pcm=new Float32Array(count);
                 Buffer.from(pcm.buffer).set(buffer.subarray(8,8+count*4));
                 buffer=buffer.subarray(8+count*4);
-                const p=pending;pending=undefined;clearTimeout(p.timer);p.resolve(pcm);
+                const p=pending;pending=undefined;clearTimeout(p.timer);p.resolve({pcm,nativeMs});
             });
         });
     })();
@@ -64,7 +65,7 @@ export async function processAudio(event:IpcMainInvokeEvent,pcm:Float32Array) {
     await ready;
     if(!child||owner!==event.sender.id||pending)throw Error("Flamingo unavailable or busy");
     const frame=Buffer.alloc(4+pcm.byteLength);frame.writeUInt32LE(pcm.length);Buffer.from(pcm.buffer,pcm.byteOffset,pcm.byteLength).copy(frame,4);
-    return new Promise<Float32Array>((resolve,reject)=>{
+    return new Promise<{pcm:Float32Array; nativeMs:number}>((resolve,reject)=>{
         pending={count:pcm.length,resolve,reject,timer:setTimeout(()=>shutdown(Error("Flamingo audio timeout")),15000)};
         child!.stdin.write(frame,e=>{if(e)shutdown(e);});
     });

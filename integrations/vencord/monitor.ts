@@ -33,7 +33,7 @@ export async function startMonitor(onStopped: (error?: string) => void) {
         node = ctx.createScriptProcessor(1024,1,1);
         let input: number[] = [], output: number[] = [];
         let busy = false, primed = false;
-        let processed = 0, elapsed = 0;
+        let processed = 0, elapsed = 0, nativeMs = 0;
         async function pump() {
             if (busy || closed) return;
             busy = true;
@@ -44,9 +44,9 @@ export async function startMonitor(onStopped: (error?: string) => void) {
                     const task = native().processAudio(Float32Array.from(input.splice(0,count)));
                     inFlight = task;
                     const result = await task;
-                    elapsed += performance.now() - t; processed += count;
+                    elapsed += performance.now() - t; processed += count; nativeMs += result.nativeMs;
                     if (closed) break;
-                    output.push(...result);
+                    output.push(...result.pcm);
                     if (output.length > 48000) { output = []; primed = false; }
                 }
             } catch(e) { console.error("Flamingo monitor",e); if(token === generation) { stopMonitor(); onStopped(String(e)); } }
@@ -57,7 +57,7 @@ export async function startMonitor(onStopped: (error?: string) => void) {
             out.fill(0);
             if (closed) return;
             input.push(...e.inputBuffer.getChannelData(0));
-            if (input.length > 48000) { stopMonitor(); onStopped("Playback cannot keep up · RTF " + (processed ? (elapsed / (processed / 48)).toFixed(2) : "pending") + " · backlog " + Math.round(input.length / 48) + " ms"); return; }
+            if (input.length > 48000) { stopMonitor(); onStopped("Playback cannot keep up · RTF " + (processed ? (elapsed / (processed / 48)).toFixed(2) : "pending") + " · C++ " + (processed ? (nativeMs / (processed / 48)).toFixed(2) : "pending") + " · IPC " + (processed ? ((elapsed-nativeMs) / (processed / 48)).toFixed(2) : "pending") + " · backlog " + Math.round(input.length / 48) + " ms"); return; }
             if (output.length >= 15360) primed = true;
             if (primed && output.length >= out.length) out.set(output.splice(0,out.length));
             else primed = false;
