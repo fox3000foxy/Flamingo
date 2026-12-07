@@ -1,0 +1,12 @@
+#include <node_api.h>
+#include "engine/api/flamingo.h"
+#include <string>
+#include <vector>
+struct Session { flamingo_session* p; };
+static void finalize(napi_env,void* data,void*) { auto s=static_cast<Session*>(data); if(s->p)flamingo_destroy(s->p);delete s; }
+static napi_value error(napi_env e,const char* msg){napi_throw_error(e,nullptr,msg);return nullptr;}
+static std::string str(napi_env e,napi_value v){size_t n=0;napi_get_value_string_utf8(e,v,nullptr,0,&n);std::string s(n+1,0);napi_get_value_string_utf8(e,v,s.data(),s.size(),&n);s.resize(n);return s;}
+static napi_value create(napi_env e,napi_callback_info i){size_t n=2;napi_value a[2],out;napi_get_cb_info(e,i,&n,a,nullptr,nullptr);uint32_t count=0;if(n!=2||napi_get_array_length(e,a[1],&count)!=napi_ok)return error(e,"expected voice and paths");std::vector<std::string> paths;for(uint32_t j=0;j<count;j++){napi_value v;napi_get_element(e,a[1],j,&v);paths.push_back(str(e,v));}std::vector<const char*> ptr;for(auto& s:paths)ptr.push_back(s.c_str());auto p=flamingo_create(str(e,a[0]).c_str(),ptr.data(),count);if(!p)return error(e,"create failed");napi_create_external(e,new Session{p},finalize,nullptr,&out);return out;}
+static napi_value process(napi_env e,napi_callback_info i){size_t n=2;napi_value a[2],out;napi_get_cb_info(e,i,&n,a,nullptr,nullptr);void* s=nullptr;void* data=nullptr;size_t len=0,offset=0;napi_typedarray_type type;napi_value buf;if(n!=2||napi_get_value_external(e,a[0],&s)!=napi_ok||!s||!static_cast<Session*>(s)->p||napi_get_typedarray_info(e,a[1],&type,&len,&data,&buf,&offset)!=napi_ok||type!=napi_float32_array||len!=480)return error(e,"expected session and Float32Array(480)");if(flamingo_process(static_cast<Session*>(s)->p,static_cast<float*>(data),480))return error(e,"process failed");napi_get_undefined(e,&out);return out;}
+static napi_value close(napi_env e,napi_callback_info i){size_t n=1;napi_value a[1],out;napi_get_cb_info(e,i,&n,a,nullptr,nullptr);void* p=nullptr;if(n!=1||napi_get_value_external(e,a[0],&p)!=napi_ok||!p)return error(e,"invalid session");auto s=static_cast<Session*>(p);if(s->p){flamingo_destroy(s->p);s->p=nullptr;}napi_get_undefined(e,&out);return out;}
+NAPI_MODULE_INIT(){napi_property_descriptor d[]={{"create",nullptr,create,nullptr,nullptr,nullptr,napi_default,nullptr},{"process",nullptr,process,nullptr,nullptr,nullptr,napi_default,nullptr},{"close",nullptr,close,nullptr,nullptr,nullptr,napi_default,nullptr}};napi_define_properties(env,exports,3,d);return exports;}

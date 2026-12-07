@@ -1,0 +1,2 @@
+Run: python benchmarks/compare.py reference.wav candidate.wav
+Requires NumPy, ffmpeg and ffprobe. Mono 48 kHz, equal lengths, aligned samples. Provisional score: 60% log magnitude spectrum, 30% frame energy envelope, 10% envelope derivative. Not a perceptual standard. No pitch metric yet. Exact equality separately reported. All 15 baseline WAV self comparisons = 100, silence = 0, half amplitude = 74.42–77.05. Calibrate on repeated stochastic neural renders before enforcing thresholds.

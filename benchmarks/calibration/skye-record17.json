@@ -1,0 +1,102 @@
+{
+  "stochastic_pairwise": [
+    {
+      "a": 1,
+      "b": 2,
+      "score": 98.94471,
+      "rms": 0.0013253,
+      "spectral": 0.984976,
+      "envelope": 0.99833,
+      "transient": 0.989626
+    },
+    {
+      "a": 1,
+      "b": 3,
+      "score": 98.98685,
+      "rms": 0.0011939,
+      "spectral": 0.985797,
+      "envelope": 0.998386,
+      "transient": 0.988744
+    },
+    {
+      "a": 1,
+      "b": 4,
+      "score": 98.97655,
+      "rms": 0.0013157,
+      "spectral": 0.985653,
+      "envelope": 0.998269,
+      "transient": 0.988928
+    },
+    {
+      "a": 1,
+      "b": 5,
+      "score": 98.95166,
+      "rms": 0.0011794,
+      "spectral": 0.985241,
+      "envelope": 0.998309,
+      "transient": 0.988796
+    },
+    {
+      "a": 2,
+      "b": 3,
+      "score": 98.97775,
+      "rms": 0.0012986,
+      "spectral": 0.98573,
+      "envelope": 0.998322,
+      "transient": 0.988427
+    },
+    {
+      "a": 2,
+      "b": 4,
+      "score": 99.00254,
+      "rms": 0.0011509,
+      "spectral": 0.98592,
+      "envelope": 0.998363,
+      "transient": 0.989645
+    },
+    {
+      "a": 2,
+      "b": 5,
+      "score": 98.94879,
+      "rms": 0.0012792,
+      "spectral": 0.985305,
+      "envelope": 0.998214,
+      "transient": 0.988407
+    },
+    {
+      "a": 3,
+      "b": 4,
+      "score": 98.89795,
+      "rms": 0.0013915,
+      "spectral": 0.984478,
+      "envelope": 0.998275,
+      "transient": 0.9881
+    },
+    {
+      "a": 3,
+      "b": 5,
+      "score": 98.89033,
+      "rms": 0.0013773,
+      "spectral": 0.984628,
+      "envelope": 0.998152,
+      "transient": 0.986812
+    },
+    {
+      "a": 4,
+      "b": 5,
+      "score": 98.9684,
+      "rms": 0.0012261,
+      "spectral": 0.985712,
+      "envelope": 0.998194,
+      "transient": 0.987983
+    }
+  ],
+  "stochastic_statistics": {
+    "min": 98.89033,
+    "median": 98.96003,
+    "max": 99.00254,
+    "mean": 98.954553
+  },
+  "note": "Five original ONNX stochastic renders, same C++ code, Record17 48k; not yet calibrated across all voices",
+  "method": "Provisional 60/30/10 spectral/frame-envelope/transient. Raw uncalibrated scores."
+}

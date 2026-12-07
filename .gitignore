@@ -1,0 +1,8 @@
+build/
+*.bin
+*.f32
+*.wav
+*.onnx
+*.node
+
+__pycache__/

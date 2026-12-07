@@ -1,0 +1,75 @@
+name: Build Flamingo
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-24.04, arch: x64, rid: linux-x64, nodearch: x64}
+          - {os: ubuntu-24.04-arm, arch: arm64, rid: linux-arm64, nodearch: arm64}
+          - {os: windows-2022, arch: x64, rid: win-x64, nodearch: x64}
+          - {os: macos-15-intel, arch: x64, rid: osx-x64, nodearch: x64}
+          - {os: macos-14, arch: arm64, rid: osx-arm64, nodearch: arm64}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.14.0'
+      - name: SDKs and build (Unix)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          set -euxo pipefail
+          curl -fL https://nodejs.org/dist/v22.14.0/node-v22.14.0-headers.tar.gz | tar xz
+          curl -fL https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime/1.21.0/microsoft.ml.onnxruntime.1.21.0.nupkg -o ort.zip
+          unzip -q ort.zip -d ort
+          lib=$(find "ort/runtimes/${{ matrix.rid }}/native" -name 'libonnxruntime.so' -o -name 'libonnxruntime.dylib' | head -1)
+          test -n "$lib"
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DNODE_INCLUDE="$PWD/node-v22.14.0/include/node" -DORT_INCLUDE="$PWD/ort/build/native/include" -DORT_LIB="$PWD/$lib"
+          cmake --build build -j 2
+          mkdir package
+          cp build/flamingo.node build/libflamingo* package/
+          cp -L ort/runtimes/${{ matrix.rid }}/native/libonnxruntime* package/
+          cp integrations/vencord/worker.cjs package/
+          LD_LIBRARY_PATH="$PWD/package" DYLD_LIBRARY_PATH="$PWD/package" node -e "require('./package/flamingo.node');console.log('N-API load OK')"
+      - name: SDKs and build (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Invoke-WebRequest https://nodejs.org/dist/v22.14.0/node-v22.14.0-headers.tar.gz -OutFile headers.tar.gz
+          tar -xf headers.tar.gz
+          Invoke-WebRequest https://nodejs.org/dist/v22.14.0/win-x64/node.lib -OutFile node.lib
+          Invoke-WebRequest https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime/1.21.0/microsoft.ml.onnxruntime.1.21.0.nupkg -OutFile ort.zip
+          Expand-Archive ort.zip ort
+          $lib = Get-ChildItem ort -Recurse -Filter onnxruntime.lib | Where-Object { $_.FullName -match 'win-x64' } | Select-Object -First 1
+          if (!$lib) { throw 'ORT import library not found' }
+          cmake -S . -B build -A x64 "-DNODE_INCLUDE=$pwd/node-v22.14.0/include/node" "-DNODE_LIB=$pwd/node.lib" "-DORT_INCLUDE=$pwd/ort/build/native/include" "-DORT_LIB=$($lib.FullName)"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cmake --build build --config Release
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          New-Item -ItemType Directory package
+          Copy-Item build/Release/flamingo* package/
+          Copy-Item ort/runtimes/win-x64/native/*.dll package/
+          Copy-Item integrations/vencord/worker.cjs package/
+          node -e "require('./package/flamingo.node');console.log('N-API load OK')"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: flamingo-${{ matrix.rid }}
+          path: package/
+  wasm:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build WASM
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src emscripten/emsdk:3.1.69 bash -c 'bash web/build-wasm.sh && bash web/neural/build.sh'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: flamingo-wasm
+          path: build/wasm/
