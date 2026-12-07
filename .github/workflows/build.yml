@@ -37,7 +37,7 @@ jobs:
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DNODE_INCLUDE="$PWD/node-v22.14.0/include/node" -DORT_INCLUDE="$PWD/ort/build/native/include" -DORT_LIB="$PWD/$lib"
           cmake --build build -j 2
           mkdir package
-          cp build/flamingo.node build/libflamingo* package/
+          cp build/flamingo.node build/flamingo-server build/libflamingo* package/
           cp -L ort/runtimes/${{ matrix.rid }}/native/libonnxruntime* package/
           if [[ "$RUNNER_OS" == Linux ]]; then
             cp package/libonnxruntime.so package/libonnxruntime.so.1
