@@ -33,12 +33,16 @@ export async function startMonitor(onStopped: (error?: string) => void) {
         node = ctx.createScriptProcessor(1024,1,1);
         let input: number[] = [], output: number[] = [];
         let busy = false, primed = false;
+        let processed = 0, elapsed = 0;
         async function pump() {
             if (busy || closed) return;
             busy = true;
             try {
                 while (!closed && input.length >= 480) {
-                    const result = await native().processAudio(Float32Array.from(input.splice(0,480)));
+                    const count = Math.min(7680, Math.floor(input.length / 480) * 480);
+                    const t = performance.now();
+                    const result = await native().processAudio(Float32Array.from(input.splice(0,count)));
+                    elapsed += performance.now() - t; processed += count;
                     if (closed) break;
                     output.push(...result);
                     if (output.length > 48000) { output = []; primed = false; }
@@ -51,7 +55,7 @@ export async function startMonitor(onStopped: (error?: string) => void) {
             out.fill(0);
             if (closed) return;
             input.push(...e.inputBuffer.getChannelData(0));
-            if (input.length > 48000) { stopMonitor(); onStopped("Playback cannot keep up with microphone"); return; }
+            if (input.length > 48000) { stopMonitor(); onStopped("Playback cannot keep up · RTF " + (processed ? (elapsed / (processed / 48)).toFixed(2) : "pending") + " · backlog " + Math.round(input.length / 48) + " ms"); return; }
             if (output.length >= 15360) primed = true;
             if (primed && output.length >= out.length) out.set(output.splice(0,out.length));
             else primed = false;

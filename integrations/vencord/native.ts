@@ -53,7 +53,7 @@ port.on("message", ({data: {id, op, pcm}}) => {
   } else if (op === "process") {
    stage = "process audio";
    if (!session) throw Error("No session");
-   engine.process(session,pcm);
+   for (let offset=0; offset<pcm.length; offset+=480) engine.process(session,pcm.subarray(offset,offset+480));
    port.postMessage({id,result:pcm});
   }
  } catch(e) { port.postMessage({id,error:stage+": "+String(e)}); }
@@ -85,7 +85,7 @@ port.on("message", ({data: {id, op, pcm}}) => {
 }
 export function initialize(event: IpcMainInvokeEvent) { return request(event, "init"); }
 export function processAudio(event: IpcMainInvokeEvent, pcm: Float32Array) {
-    if (!(pcm instanceof Float32Array) || pcm.length !== 480) throw new Error("Expected 480 float32 samples");
+    if (!(pcm instanceof Float32Array) || pcm.length < 480 || pcm.length > 7680 || pcm.length % 480 !== 0) throw new Error("Expected 1–16 blocks of 480 float32 samples");
     if (!worker || owner !== event.sender.id) throw new Error("Initialize Flamingo first");
     return request(event, "process", pcm);
 }
