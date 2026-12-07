@@ -1,0 +1,25 @@
+/* Reconstructed layout from Discord's archived 2025 support screenshots. */
+[role="menu"]:has(.flamingo-panel) { width: 424px !important; min-width: 424px !important; max-width: calc(100vw - 24px) !important; }
+.flamingo-panel { box-sizing:border-box; width:100%; padding:8px 0; color:var(--text-normal); }
+.flamingo-search { box-sizing:border-box; width:100%; background:var(--background-mod-subtle, #202024); color:var(--text-normal); border:0; border-radius:6px; padding:10px 12px; margin-bottom:8px; }
+.flamingo-grid { display:grid; grid-template-columns:repeat(4,96px); justify-content:center; gap:0; max-height:312px; overflow:auto; scrollbar-width:thin; scrollbar-color:var(--scrollbar-thin-thumb) transparent; }
+.flamingo-card { box-sizing:border-box; position:relative; width:96px; height:120px; padding:8px 0; border-radius:8px; }
+.flamingo-card:hover { background:var(--interactive-background-hover); }
+.flamingo-panel button { border:0; background:transparent; color:inherit; cursor:pointer; padding:0; }
+.flamingo-selector { display:flex; flex-direction:column; align-items:center; gap:8px; width:96px; height:104px; }
+.flamingo-thumb { position:absolute; width:80px; height:80px; top:8px; left:-6px; }
+.flamingo-thumb-skye,.flamingo-thumb-sebastien { left:-8px; }
+.flamingo-thumb-quinn { width:88px;height:88px;left:-14px; }
+.flamingo-thumb-axel { width:88px;height:88px;left:-10px; }
+.flamingo-thumb-megaphone { width:64px;height:64px;left:9px;top:7px; }
+.flamingo-thumb-robot { left:-8px;top:12px; }
+.flamingo-thumb-tunes { width:88px;height:88px;left:-8px;top:7px; }
+.flamingo-thumb-ghost { width:64px;height:64px;left:10px; }
+.flamingo-thumb-space_bunny { width:72px;height:72px;left:2px; }
+.flamingo-thumb-justus { left:-4px;top:10px; }
+.flamingo-thumb-harper { left:-2px; }
+.flamingo-thumb-cave { left:0; }
+.flamingo-thumb-deepfried { width:64px;height:64px;left:6px;top:10px; }
+.flamingo-panel .flamingo-preview { position:absolute; top:12px; left:12px; width:24px; height:24px; border-radius:20px; background:#0008; color:white; opacity:0; transform:translateY(-4px); transition:80ms; }
+.flamingo-card:hover .flamingo-preview,.flamingo-card:focus-within .flamingo-preview,.flamingo-preview.playing { opacity:1; transform:none; }
+.flamingo-note { font-size:11px; color:var(--text-muted); padding:4px 8px; }

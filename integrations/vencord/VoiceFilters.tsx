@@ -1,8 +1,12 @@
 import { useState, useEffect, useRef } from "@webpack/common";
+import "./voiceFilters.css";
 import { voices } from "./voices";
 
+let lastSelected: string | null = null;
 export function VoiceFilters() {
-    const [selected, setSelected] = useState<string | null>(null);
+    const [selected, setSelected] = useState<string | null>(lastSelected);
+    const [query, setQuery] = useState("");
+    function select(id: string | null) { lastSelected = id; setSelected(id); }
     const [playing, setPlaying] = useState<string | null>(null);
     const [error, setError] = useState("");
     const audio = useRef<HTMLAudioElement | null>(null);
@@ -16,24 +20,24 @@ export function VoiceFilters() {
         setPlaying(id);
         a.play().catch(e => { setError(String(e)); setPlaying(null); });
     }
-    return <section style={{padding: 8, color:"var(--text-normal)"}}>
-        <h3 style={{fontWeight:600,marginBottom:8}}>Voice Filters</h3>
+    return <section className="flamingo-panel">
+        <input className="flamingo-search" placeholder="Search Voice Filters" aria-label="Search Voice Filters" value={query} onChange={e=>setQuery(e.target.value)} onKeyDown={e=>e.stopPropagation()} />
         {selected && <div style={{display:"flex",justifyContent:"space-between",padding:8,borderRadius:8,background:voices.find(v=>v.id===selected)?.colors[1]}}>
             <span>Selected: {voices.find(v=>v.id===selected)?.name} (preview only)</span>
-            <button aria-label="Remove filter" onClick={()=>setSelected(null)}>×</button>
+            <button aria-label="Remove filter" onClick={()=>select(null)}>×</button>
         </div>}
-        <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit, 96px)",justifyContent:"center",maxHeight:336,overflowY:"auto",gap:4}}>
-            {voices.map(v=><div key={v.id} style={{position:"relative",width:96,height:120,textAlign:"center",paddingTop:8}}>
-                <button aria-pressed={selected===v.id} onClick={()=>setSelected(selected===v.id?null:v.id)} style={{display:"flex",flexDirection:"column",alignItems:"center",gap:8,width:"100%",color:"inherit"}}>
+        <div className="flamingo-grid">
+            {voices.filter(v=>v.name.toLowerCase().includes(query.toLowerCase())).map(v=><div key={v.id} className="flamingo-card">
+                <button aria-pressed={selected===v.id} onClick={()=>select(selected===v.id?null:v.id)} className="flamingo-selector">
                     <span style={{position:"relative",display:"block",width:80,height:80,borderRadius:16,overflow:"hidden",outline:selected===v.id?"2px solid var(--brand-500)":"1px solid var(--border-subtle)",outlineOffset:2,background:`radial-gradient(at 50% 100%, ${v.colors[1]}99, transparent), radial-gradient(at 0 50%, ${v.colors[0]}55, transparent)`}}>
-                        <img src={v.icon} alt="" draggable={false} style={{width:80,height:80}}/>
+                        <img src={v.icon} alt="" draggable={false} className={"flamingo-thumb flamingo-thumb-"+v.id}/>
                     </span>
                     <span style={{fontSize:12,fontWeight:500}}>{v.name}</span>
                 </button>
-                {v.preview && <button aria-label={"Preview "+v.name} onClick={()=>preview(v.id,v.preview!)} style={{position:"absolute",top:12,left:12,width:24,height:24,borderRadius:20,background:"#0008",color:"white"}}>{playing===v.id?"■":"▶"}</button>}
+                {v.preview && <button aria-label={"Preview "+v.name} onClick={()=>preview(v.id,v.preview!)} className={"flamingo-preview"+(playing===v.id?" playing":"")}>{playing===v.id?"■":"▶"}</button>}
             </div>)}
         </div>
-        <p style={{fontSize:12}}>Interface preview — microphone processing not connected.</p>
+        <p className="flamingo-note">Preview only · microphone processing not connected</p>
         {error && <p>{error}</p>}
     </section>;
 }

@@ -3,7 +3,7 @@ import { Menu } from "@webpack/common";
 import { VoiceFilters } from "./VoiceFilters";
 
 const patch: NavContextMenuPatchCallback = children => {
-    children.push(<Menu.MenuGroup key="flamingo-voice-filters">
+    children.unshift(<Menu.MenuGroup key="flamingo-voice-filters">
         <Menu.MenuControlItem id="flamingo-voice-filters" control={() => <VoiceFilters />} />
     </Menu.MenuGroup>);
 };
