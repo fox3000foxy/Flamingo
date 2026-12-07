@@ -54,3 +54,6 @@
 .flamingo-footer .flamingo-device:hover { background:var(--background-mod-subtle,#29292f); color:var(--text-normal); }
 .flamingo-device svg { flex-shrink:0; }
 .flamingo-device-label { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-align:left; }
+/* Historical splash portrait protrudes above the banner, but ends at its bottom. */
+.flamingo-active { overflow:visible; margin-top:16px; }
+.flamingo-active img { width:104px; height:104px; margin-top:-32px; clip-path:inset(0 0 0 0); position:relative; z-index:1; pointer-events:none; }
