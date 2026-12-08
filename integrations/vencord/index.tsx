@@ -39,13 +39,12 @@ export default definePlugin({
             replace: "case $1.O5.VIDEO:return true"
         }
     }, {
-        // WebRTC's SDP offer is independently gated by the browser-video flag.
-        // Enabling the UI alone does not negotiate any m=video section.
-        find: "offerToReceiveVideo:",
+        // UnifiedConnection only creates video transceivers when this flag is true.
+        find: "browser_transceiver_padding_removal",
         predicate: () => settings.store.useWebRTC,
         replacement: {
-            match: /offerToReceiveVideo:\s*\i\.g7/,
-            replace: "offerToReceiveVideo:true"
+            match: /this\.videoSupported=\i\.g7/,
+            replace: "this.videoSupported=true"
         }
     }, {
         find: "getSupportedSecureFramesProtocolVersion called before DAVE was initialized",
