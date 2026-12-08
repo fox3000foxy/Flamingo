@@ -6,7 +6,7 @@ Custom is an **experimental local Python sidecar**, not yet a bundled installer.
 
 Configure the environment of the Discord/Vencord process before launching it:
 
-- `FLAMINGO_MEANVC2_DIR`: absolute path to a directory containing `stdio_server.py`, `backend.py` and the seven speaker profiles. By default the plugin uses its bundled `meanvc2-custom` folder; copy the profiles there.
+- `FLAMINGO_MEANVC2_DIR`: absolute path to a directory containing `stdio_server.py`, `backend.py` and the seven speaker profiles. By default the plugin looks under Discord user data in `flamingo/meanvc2-custom`; copy `backend.py`, `stdio_server.py`, and the seven profiles there, or set `FLAMINGO_MEANVC2_DIR` explicitly. The source scripts are also provided in this repository.
 - `FLAMINGO_MEANVC2_PYTHON`: absolute path to the Python executable in the environment with the required packages (defaults to `python` on Windows, `python3` elsewhere).
 - `MEANVC2_ONNX_ROOT`: absolute path to the MeanVC2 ONNX project containing `tool/onnx_stream.py` and `checkpoints/{fbank,asr,gtm,dit,vocos}.onnx`.
 

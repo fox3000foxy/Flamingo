@@ -37,7 +37,7 @@ export function initialize(event: IpcMainInvokeEvent, threads?: number, backend?
         if(ticket !== epoch || event.sender.isDestroyed()) throw Error("Startup cancelled");
         return new Promise<boolean>((resolve,reject) => {
             const custom = backend === "meanvc2";
-            const customDir = process.env.FLAMINGO_MEANVC2_DIR || join(__dirname, "meanvc2-custom");
+            const customDir = process.env.FLAMINGO_MEANVC2_DIR || join(root, "meanvc2-custom");
             const executable = custom ? (process.env.FLAMINGO_MEANVC2_PYTHON || (process.platform === "win32" ? "python" : "python3")) : join(runtime!, process.platform === "win32" ? "flamingo-server.exe" : "flamingo-server");
             if (custom && !existsSync(join(customDir, "stdio_server.py"))) {
                 reject(Error("MeanVC2 not installed. Set FLAMINGO_MEANVC2_DIR to the custom backend folder (see integrations/vencord/MEANVC2.md), or select Original."));
