@@ -46,6 +46,14 @@ export default definePlugin({
             replace: "$1$self.settings.store.useWebRTC"
         }
     }, {
+        // Limit the initial video offer to a locally supported encoder.
+        // Electron may advertise H264 in SDP even when its sender cannot encode it.
+        find: "encodedInsertableStreams:",
+        replacement: {
+            match: /(\.videoTransceiver=\i\.getTransceivers\(\)\[1\])/,
+            replace: "$1,$self.preferVp8(this.videoTransceiver)"
+        }
+    }, {
         find: "getSupportedSecureFramesProtocolVersion called before DAVE was initialized",
         predicate: () => settings.store.useWebRTC,
         replacement: {
@@ -53,6 +61,21 @@ export default definePlugin({
             replace: "if(false)"
         }
     }],
+    preferVp8(transceiver: RTCRtpTransceiver) {
+        if (!settings.store.useWebRTC) return;
+        const codecs = RTCRtpSender.getCapabilities("video")?.codecs ?? [];
+        const vp8 = codecs.filter(codec => codec.mimeType.toLowerCase() === "video/vp8");
+        if (vp8.length === 0) {
+            console.warn("Flamingo: VP8 encoder unavailable; keeping default video codecs");
+            return;
+        }
+        try {
+            transceiver.setCodecPreferences(vp8);
+            console.info("Flamingo: initial video transceiver restricted to VP8");
+        } catch (error) {
+            console.warn("Flamingo: could not configure VP8", error);
+        }
+    },
     start() { stopOutgoing(); if(settings.store.deviceTrace) startDeviceTrace();  if(settings.store.captureDiagnostics) {startCaptureDiagnostics();setCaptureTestDevice(settings.store.captureTestDevice);} startDiagnostics(); startMicrophoneMenu(); startToolbarIcon(); void Native()?.initialize(settings.store.backend === "meanvc2" ? 1 : settings.store.threads, (settings.store.backend === "meanvc2" ? "meanvc2" : "native")).catch(e => console.error("Flamingo preload", e)); },
     stop() { stopDeviceTrace(); stopCaptureDiagnostics(); stopOutgoing(); stopMonitor(); stopToolbarIcon(); stopMicrophoneMenu(); stopDiagnostics(); void Native()?.stopEngine().catch(() => {}); }
 });
