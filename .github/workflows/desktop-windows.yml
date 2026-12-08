@@ -36,7 +36,7 @@ jobs:
           New-Item -ItemType Directory -Force desktop/dist-portable/assets/dsp | Out-Null
           Copy-Item assets/dsp/*.bin desktop/dist-portable/assets/dsp/
           New-Item -ItemType Directory -Force desktop/dist-portable/meanvc2-custom | Out-Null
-          Copy-Item integrations/vencord/meanvc2-custom/{backend.py,onnx_stream.py,stdio_server.py,setup-windows.ps1} desktop/dist-portable/meanvc2-custom/
+          Copy-Item desktop/install-meanvc2.ps1 desktop/dist-portable/
       - uses: actions/upload-artifact@v4
         with:
           name: flamingo-desktop-windows-preview
