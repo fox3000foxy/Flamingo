@@ -20,11 +20,21 @@ jobs:
       - name: Install dependencies
         working-directory: desktop
         run: npm ci
+      - name: Configure native DLL
+        run: cmake -S . -B build/desktop-win -DFLAMINGO_NEURAL=OFF -DFLAMINGO_NODE=OFF
+      - name: Build native DLL
+        run: cmake --build build/desktop-win --config Release --target flamingo --parallel 2
       - name: Build Windows desktop
         working-directory: desktop
         run: npm run tauri build -- --no-bundle
+      - name: Package portable app
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force desktop/dist-portable | Out-Null
+          Copy-Item desktop/src-tauri/target/release/flamingo-desktop.exe desktop/dist-portable/
+          Copy-Item build/desktop-win/Release/flamingo.dll desktop/dist-portable/
       - uses: actions/upload-artifact@v4
         with:
           name: flamingo-desktop-windows-preview
-          path: desktop/src-tauri/target/release/flamingo-desktop.exe
+          path: desktop/dist-portable/*
           if-no-files-found: error

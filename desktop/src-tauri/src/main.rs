@@ -1,6 +1,7 @@
+#![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
 use std::ffi::CString;
 use std::os::raw::{c_char, c_float, c_int, c_uint, c_void};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::collections::VecDeque;
 use std::sync::{mpsc, Arc, Mutex};
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
@@ -75,7 +76,7 @@ fn create_audio_streams(path: String, effect: String, input: String, output: Str
         return Err("This preview requires both devices to use 48 kHz".into());
     }
     let effect = CString::new(effect).map_err(|e| e.to_string())?;
-    let library = unsafe { Library::new(path).map_err(|e| e.to_string())? };
+    let library = unsafe { Library::new(resolve_library(path)?).map_err(|e| e.to_string())? };
     type Create = unsafe extern "C" fn(*const c_char, *const *const c_char, c_uint) -> *mut c_void;
     type Process = unsafe extern "C" fn(*mut c_void, *mut c_float, c_uint) -> c_int;
     type Destroy = unsafe extern "C" fn(*mut c_void);
@@ -129,9 +130,23 @@ fn create_audio_streams(path: String, effect: String, input: String, output: Str
 
 use libloading::{Library, Symbol};
 
+fn resolve_library(path: String) -> Result<PathBuf, String> {
+    if !path.trim().is_empty() { return Ok(PathBuf::from(path)); }
+    let executable = std::env::current_exe().map_err(|e| e.to_string())?;
+    let directory = executable.parent().ok_or("Executable directory not found")?;
+    #[cfg(target_os = "windows")]
+    let filename = "flamingo.dll";
+    #[cfg(target_os = "macos")]
+    let filename = "libflamingo.dylib";
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+    let filename = "libflamingo.so";
+    Ok(directory.join(filename))
+}
+
 #[tauri::command]
 fn engine_status(path: String) -> Result<String, String> {
-    let file = Path::new(&path);
+    let resolved = resolve_library(path)?;
+    let file = Path::new(&resolved);
     if !file.is_file() { return Err("Shared library not found".into()); }
     unsafe {
         let library = Library::new(file).map_err(|e| e.to_string())?;
@@ -152,7 +167,7 @@ fn test_effect(path: String, effect: String) -> Result<String, String> {
     }
     let effect = CString::new(effect).map_err(|e| e.to_string())?;
     unsafe {
-        let library = Library::new(path).map_err(|e| e.to_string())?;
+        let library = Library::new(resolve_library(path)?).map_err(|e| e.to_string())?;
         let create: Symbol<unsafe extern "C" fn(*const c_char, *const *const c_char, c_uint) -> *mut c_void> = library.get(b"flamingo_create\0").map_err(|e| e.to_string())?;
         let process: Symbol<unsafe extern "C" fn(*mut c_void, *mut c_float, c_uint) -> c_int> = library.get(b"flamingo_process\0").map_err(|e| e.to_string())?;
         let destroy: Symbol<unsafe extern "C" fn(*mut c_void)> = library.get(b"flamingo_destroy\0").map_err(|e| e.to_string())?;
