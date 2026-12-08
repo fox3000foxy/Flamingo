@@ -75,16 +75,19 @@ fn create_audio_streams(path: String, effect: String, input: String, output: Str
     if input_config.sample_rate().0 != 48000 || output_config.sample_rate().0 != 48000 {
         return Err("This preview requires both devices to use 48 kHz".into());
     }
+    let library_path = resolve_library(path)?;
+    let assets = effect_assets(&effect, &library_path)?;
+    let asset_paths: Vec<*const c_char> = assets.iter().map(|asset| asset.as_ptr()).collect();
     let effect = CString::new(effect).map_err(|e| e.to_string())?;
-    let library = unsafe { Library::new(resolve_library(path)?).map_err(|e| e.to_string())? };
+    let library = unsafe { Library::new(&library_path).map_err(|e| e.to_string())? };
     type Create = unsafe extern "C" fn(*const c_char, *const *const c_char, c_uint) -> *mut c_void;
     type Process = unsafe extern "C" fn(*mut c_void, *mut c_float, c_uint) -> c_int;
     type Destroy = unsafe extern "C" fn(*mut c_void);
     let create: Create = unsafe { *library.get::<Create>(b"flamingo_create\0").map_err(|e| e.to_string())? };
     let process: Process = unsafe { *library.get::<Process>(b"flamingo_process\0").map_err(|e| e.to_string())? };
     let destroy: Destroy = unsafe { *library.get::<Destroy>(b"flamingo_destroy\0").map_err(|e| e.to_string())? };
-    let session = unsafe { create(effect.as_ptr(), std::ptr::null(), 0) };
-    if session.is_null() { return Err("Effect requires external model or table assets".into()); }
+    let session = unsafe { create(effect.as_ptr(), asset_paths.as_ptr(), asset_paths.len() as c_uint) };
+    if session.is_null() { return Err("Could not initialize DSP effect with bundled assets".into()); }
     // Keep the loaded DLL and session alive for the lifetime of the capture stream.
     struct Engine { session: *mut c_void, process: Process, destroy: Destroy, _library: Library }
     unsafe impl Send for Engine {}
@@ -130,6 +133,26 @@ fn create_audio_streams(path: String, effect: String, input: String, output: Str
 
 use libloading::{Library, Symbol};
 
+fn effect_assets(effect: &str, library_path: &Path) -> Result<Vec<CString>, String> {
+    let root = library_path.parent().ok_or("Engine directory not found")?.join("assets").join("dsp");
+    let common = ["native-fft-forward.bin", "native-analysis.bin", "native-overlap.bin", "native-rings.bin"];
+    let files: Vec<&str> = match effect {
+        "cave" | "megaphone" => vec![],
+        "space-bunny" => common.to_vec(),
+        "robot" => common.iter().copied().chain(["native-res.bin"]).collect(),
+        "deepfried" => common.to_vec(),
+        "villain" => common.iter().copied().chain(["fft-twiddle.bin", "detector-window.bin"]).collect(),
+        "ghost" => vec!["tables.bin"],
+        "tunes" => vec!["native-tables.bin", "native-filter.bin"],
+        _ => return Err(format!("Unsupported desktop effect: {effect}")),
+    };
+    files.into_iter().map(|name| {
+        let file = root.join(name);
+        if !file.is_file() { return Err(format!("Missing DSP asset: {}", file.display())); }
+        CString::new(file.to_string_lossy().as_bytes()).map_err(|e| e.to_string())
+    }).collect()
+}
+
 fn resolve_library(path: String) -> Result<PathBuf, String> {
     if !path.trim().is_empty() { return Ok(PathBuf::from(path)); }
     let executable = std::env::current_exe().map_err(|e| e.to_string())?;
@@ -165,13 +188,16 @@ fn test_effect(path: String, effect: String) -> Result<String, String> {
     if !["cave", "megaphone", "space-bunny", "robot", "deepfried", "villain", "ghost", "tunes"].contains(&effect.as_str()) {
         return Err("Unsupported DSP effect".into());
     }
+    let library_path = resolve_library(path)?;
+    let assets = effect_assets(&effect, &library_path)?;
+    let paths: Vec<*const c_char> = assets.iter().map(|asset| asset.as_ptr()).collect();
     let effect = CString::new(effect).map_err(|e| e.to_string())?;
     unsafe {
-        let library = Library::new(resolve_library(path)?).map_err(|e| e.to_string())?;
+        let library = Library::new(&library_path).map_err(|e| e.to_string())?;
         let create: Symbol<unsafe extern "C" fn(*const c_char, *const *const c_char, c_uint) -> *mut c_void> = library.get(b"flamingo_create\0").map_err(|e| e.to_string())?;
         let process: Symbol<unsafe extern "C" fn(*mut c_void, *mut c_float, c_uint) -> c_int> = library.get(b"flamingo_process\0").map_err(|e| e.to_string())?;
         let destroy: Symbol<unsafe extern "C" fn(*mut c_void)> = library.get(b"flamingo_destroy\0").map_err(|e| e.to_string())?;
-        let session = create(effect.as_ptr(), std::ptr::null(), 0);
+        let session = create(effect.as_ptr(), paths.as_ptr(), paths.len() as c_uint);
         if session.is_null() { return Err("Effect requires additional model or table assets".into()); }
         let mut frame = [0f32; 480];
         let result = process(session, frame.as_mut_ptr(), frame.len() as u32);

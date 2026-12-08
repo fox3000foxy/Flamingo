@@ -33,6 +33,8 @@ jobs:
           New-Item -ItemType Directory -Force desktop/dist-portable | Out-Null
           Copy-Item desktop/src-tauri/target/release/flamingo-desktop.exe desktop/dist-portable/
           Copy-Item build/desktop-win/Release/flamingo.dll desktop/dist-portable/
+          New-Item -ItemType Directory -Force desktop/dist-portable/assets/dsp | Out-Null
+          Copy-Item assets/dsp/*.bin desktop/dist-portable/assets/dsp/
       - uses: actions/upload-artifact@v4
         with:
           name: flamingo-desktop-windows-preview
