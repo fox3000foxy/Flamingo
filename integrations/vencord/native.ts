@@ -4,12 +4,13 @@ import type { IpcMainInvokeEvent } from "electron";
 import { spawn, ChildProcessWithoutNullStreams } from "node:child_process";
 import { appendFileSync } from "node:fs";
 import { join } from "node:path";
+import { existsSync } from "node:fs";
 const { install, installModels, installAuxiliary } = require("./download.cjs");
 let child: ChildProcessWithoutNullStreams | undefined;
 let ready: Promise<boolean> | undefined;
 let owner: number | undefined;
 let epoch = 0;
-let selectedBackend: "native" | "meanvc2" = "native";
+let selectedBackend: "native" | "meanvc2" = "meanvc2";
 let buffer = Buffer.alloc(0);
 let pending: {count:number; resolve:(v:{pcm:Float32Array; nativeMs:number})=>void; reject:(e:Error)=>void; timer:ReturnType<typeof setTimeout>} | undefined;
 function shutdown(error = new Error("Flamingo stopped")) {
@@ -32,12 +33,16 @@ export function initialize(event: IpcMainInvokeEvent, threads?: number, backend?
         const root = join(app.getPath("userData"), "flamingo");
         const runtime = backend === "native" ? await install(root) : undefined;
         if (backend === "native") { await installModels(root); await installAuxiliary(root); }
-        if (backend === "meanvc2" && process.platform !== "linux") throw Error("MeanVC2 local backend currently supports Linux only");
+
         if(ticket !== epoch || event.sender.isDestroyed()) throw Error("Startup cancelled");
         return new Promise<boolean>((resolve,reject) => {
             const custom = backend === "meanvc2";
-            const customDir = process.env.FLAMINGO_MEANVC2_DIR || "/home/lsannier/discord-voice-research/meanvc2-custom";
-            const executable = custom ? (process.env.FLAMINGO_MEANVC2_PYTHON || "/home/lsannier/voracle-2.0/.venv/bin/python") : join(runtime!, process.platform === "win32" ? "flamingo-server.exe" : "flamingo-server");
+            const customDir = process.env.FLAMINGO_MEANVC2_DIR || join(__dirname, "meanvc2-custom");
+            const executable = custom ? (process.env.FLAMINGO_MEANVC2_PYTHON || (process.platform === "win32" ? "python" : "python3")) : join(runtime!, process.platform === "win32" ? "flamingo-server.exe" : "flamingo-server");
+            if (custom && !existsSync(join(customDir, "stdio_server.py"))) {
+                reject(Error("MeanVC2 not installed. Set FLAMINGO_MEANVC2_DIR to the custom backend folder (see integrations/vencord/MEANVC2.md), or select Original."));
+                return;
+            }
             const args = custom ? [join(customDir,"stdio_server.py")] : [root];
             const w = child = spawn(executable, args, {cwd:custom ? customDir : runtime, windowsHide:true, env:{...process.env, FLAMINGO_THREADS:String(n), FLAMINGO_PROFILE:"1", FLAMINGO_PIPELINE:"1"}});
             let initialized = false;
