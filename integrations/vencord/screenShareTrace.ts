@@ -22,12 +22,11 @@ function stopCapture() {
 async function attachCapture(engine: any, source: any, context: string) {
     const description = source?.desktopDescription;
     const id = description?.id;
-    console.info("[Flamingo screen trace] capture request", { context, description, id });
     if (!id || context !== "stream") return;
     if (capturedStream && captureSourceId === id && capturedStream.getVideoTracks().some(track => track.readyState === "live")) return;
     if (pendingSourceId === id) return;
     const connection = [...(engine.connections ?? [])].find((c: any) => c.context === "stream" && c.streamUserId === c.userId);
-    if (!connection) { console.info("[Flamingo screen trace] waiting for stream connection"); return; }
+    if (!connection) return;
     pendingSourceId = id;
     const generation = ++captureGeneration;
     try {
@@ -54,14 +53,7 @@ async function attachCapture(engine: any, source: any, context: string) {
             destroy() { stream.getTracks().forEach(track => track.stop()); },
             reset() {}
         };
-        console.info("[Flamingo screen trace] attaching", { id, tracks: stream.getVideoTracks().length, hasSetter: typeof connection.setDesktopInput });
         connection.setDesktopInput(desktop);
-        console.info("[Flamingo screen trace] capture attached", {
-            id, tracks: stream.getVideoTracks().length,
-            desktopPresent: !!connection.input?.desktop,
-            senderTrack: connection.videoTransceiver?.sender.track?.label ?? null,
-            direction: connection.videoTransceiver?.direction
-        });
         stream.getVideoTracks()[0]?.addEventListener("ended", () => {
             if (capturedStream === stream) {
                 connection.setDesktopInput(null);
@@ -83,23 +75,12 @@ function install() {
         if (typeof original !== "function") continue;
         originals.set(name, original);
         engine[name] = function (...args: any[]) {
-            console.info("[Flamingo screen trace]", name, {
-                args: args.map(arg => typeof arg === "object" && arg !== null
-                    ? { keys: Object.keys(arg), desktopDescription: arg.desktopDescription, cameraDescription: arg.cameraDescription }
-                    : arg),
-                captureEnabled,
-                pending: Object.keys(this.pendingDesktopInputs ?? {}),
-                connections: [...(this.connections ?? [])].map((c: any) => ({ context: c.context, streamUserId: c.streamUserId, userId: c.userId }))
-            });
             const result = original.apply(this, args);
             if (name === "setGoLiveSource" && captureEnabled) {
                 if (args[0] == null) { stopCapture(); }
                 else if (args[0]?.desktopDescription && !this.pendingDesktopInputs?.[args[0].desktopDescription.id])
                     void attachCapture(this, args[0], args[1]);
             }
-            if (result && typeof result.then === "function")
-                result.then((value: unknown) => console.info("[Flamingo screen trace]", name, "resolved", value),
-                    (error: unknown) => console.warn("[Flamingo screen trace]", name, "rejected", error));
             return result;
         };
     }
@@ -116,7 +97,6 @@ export function startScreenShareTrace() {
 }
 export function setScreenShareCapture(enabled: boolean) {
     captureEnabled = enabled;
-    console.info("[Flamingo screen trace] capture toggle", { enabled });
     if (!enabled) stopCapture();
     if (enabled) startScreenShareTrace();
 }

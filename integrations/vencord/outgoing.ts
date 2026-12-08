@@ -120,7 +120,6 @@ export function startOutgoing() {
             node.port.onmessage = ({data}) => {
                 if (closed || !effect) return;
                 if (data.stats) {
-                    console.info("Flamingo stream", {...data, effect, inputDroppedMs:dropped/48, inputBacklogMs:queue.length*160, rtf:processed ? elapsed/(processed/48) : 0});
                     return;
                 }
                 queue.push(data);
