@@ -4,6 +4,6 @@
   "version": "0.1.0",
   "identifier": "com.fox3000foxy.flamingo.desktop",
   "build": {"beforeDevCommand": "npm run dev", "devUrl": "http://localhost:1420", "beforeBuildCommand": "npm run build", "frontendDist": "../dist"},
-  "app": {"windows": [{"title": "Flamingo Desktop", "width": 940, "height": 680, "minWidth": 720, "minHeight": 520}], "security": {"csp": null}},
+  "app": {"windows": [{"title": "Flamingo Desktop", "width": 1100, "height": 760, "minWidth": 600, "minHeight": 520}], "security": {"csp": null}},
   "bundle": {"active": false}
 }
