@@ -16,8 +16,25 @@ function MicrophonePanel({original}: {original: Array<ReactElement<any> | null>}
                 ContextMenuApi.openContextMenu(e, () => <Menu.Menu navId="flamingo-input-devices" onClose={ContextMenuApi.closeContextMenu}>
                     {devices.map(d=><Menu.MenuRadioItem key={d.id} id={d.id} group="flamingo-input" label={d.name} checked={device===d.id} action={()=>{
                         const action=findDeviceAction();
-                        if(action) action.setInputDevice(d.id);
-                        else void FluxDispatcher.dispatch({type:"AUDIO_SET_INPUT_DEVICE",id:d.id});
+                        const before = MediaEngineStore.getInputDeviceId();
+                        const diagnostic = d.id === "flamingo-test";
+                        if (diagnostic) console.info("[Flamingo device test] selecting fake device", {before, requested:d.id});
+                        try {
+                            if(action) action.setInputDevice(d.id);
+                            else void FluxDispatcher.dispatch({type:"AUDIO_SET_INPUT_DEVICE",id:d.id});
+                        } catch(error) {
+                            console.error("[Flamingo device test] selection threw", String(error));
+                        }
+                        if(diagnostic) {
+                            const sample = (phase: string) => console.info("[Flamingo device test]", phase, {
+                                selected:MediaEngineStore.getInputDeviceId(),
+                                listed:Object.prototype.hasOwnProperty.call(MediaEngineStore.getInputDevices(),d.id)
+                            });
+                            sample("immediate");
+                            setTimeout(() => sample("250ms"),250);
+                            setTimeout(() => sample("1500ms"),1500);
+                            setTimeout(() => sample("5000ms"),5000);
+                        }
                     }}/>)}
                 </Menu.Menu>);
             }}><svg className="flamingo-mic-icon" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10h2v2a5 5 0 0 0 10 0v-2h2v2a7 7 0 0 1-6 6.93V22h-2v-3.07A7 7 0 0 1 5 12Z"/></svg><span className="flamingo-device-label">{devices.find(d=>d.id===device)?.name ?? "Default Microphone"}</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
