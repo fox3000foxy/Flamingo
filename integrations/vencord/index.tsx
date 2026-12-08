@@ -30,6 +30,15 @@ export default definePlugin({
             replace: "($self.settings.store.useWebRTC?[$1.Ku.WEBRTC,$1.Ku.NATIVE]:[$1.Ku.NATIVE,$1.Ku.WEBRTC]).find("
         }
     }, {
+        // Browser media engine detects cameras but disables VIDEO for Electron.
+        // Its VIDEO flag also gates the screen-share entry point in Discord.
+        find: "getCodecSurvey is not implemented on MediaEngine of browsers.",
+        predicate: () => settings.store.useWebRTC,
+        replacement: {
+            match: /case (\i)\.O5\.VIDEO:return \i\.g7/,
+            replace: "case $1.O5.VIDEO:return true"
+        }
+    }, {
         find: "getSupportedSecureFramesProtocolVersion called before DAVE was initialized",
         predicate: () => settings.store.useWebRTC,
         replacement: {
