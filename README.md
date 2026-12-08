@@ -89,3 +89,7 @@ The native audio API uses mono float32 PCM at 48 kHz. The core engine is written
 ## Disclaimer
 
 Flamingo is an independent, unofficial preservation project. It is not affiliated with or endorsed by Discord. Discord, its branding, and the historical voice filter artwork belong to their respective owners. The historical screenshot is included for identification and documentation, not as a claim of ownership. Functionality may change with Discord client updates.
+
+## Desktop companion (early preview)
+
+A separate [Tauri desktop application scaffold](desktop/) is under development. It uses the existing C++ engine through its C API; microphone capture and virtual microphone routing are not implemented yet. The Vencord plugin remains the recommended working integration.
