@@ -39,6 +39,15 @@ export default definePlugin({
             replace: "case $1.O5.VIDEO:return true"
         }
     }, {
+        // WebRTC's SDP offer is independently gated by the browser-video flag.
+        // Enabling the UI alone does not negotiate any m=video section.
+        find: "offerToReceiveVideo:",
+        predicate: () => settings.store.useWebRTC,
+        replacement: {
+            match: /offerToReceiveVideo:\s*\i\.g7/,
+            replace: "offerToReceiveVideo:true"
+        }
+    }, {
         find: "getSupportedSecureFramesProtocolVersion called before DAVE was initialized",
         predicate: () => settings.store.useWebRTC,
         replacement: {
