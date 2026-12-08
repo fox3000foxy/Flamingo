@@ -40,11 +40,10 @@ export default definePlugin({
         }
     }, {
         // UnifiedConnection only creates video transceivers when this flag is true.
-        find: "browser_transceiver_padding_removal",
-        predicate: () => settings.store.useWebRTC,
+        find: "encodedInsertableStreams:",
         replacement: {
-            match: /this\.videoSupported=\i\.g7/,
-            replace: "this.videoSupported=true"
+            match: /(\.videoSupported=)\i\.\i/,
+            replace: "$1$self.settings.store.useWebRTC"
         }
     }, {
         find: "getSupportedSecureFramesProtocolVersion called before DAVE was initialized",
