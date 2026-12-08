@@ -20,7 +20,7 @@ pub fn launch(root: &Path, effect: &str, queue: Arc<Mutex<VecDeque<f32>>>, recei
     let directory = root.join("meanvc2-custom");
     let script = directory.join("stdio_server.py");
     if !script.is_file() { return Err(format!("MeanVC2 missing: {}", script.display())); }
-    let python = directory.join(".venv").join("Scripts").join("python.exe");
+    let python = directory.join("python").join("python.exe");
     if !python.is_file() { return Err(format!("MeanVC2 Python missing: {}", python.display())); }
     let mut child = Command::new(python).arg(script).current_dir(&directory)
         .env("MEANVC2_ONNX_ROOT", &directory).env("FLAMINGO_THREADS", "2")

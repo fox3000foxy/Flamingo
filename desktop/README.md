@@ -49,3 +49,7 @@ GitHub Actions workflow [Windows Desktop Preview](../.github/workflows/desktop-w
 ## Neural preview
 
 The Windows desktop app now supports the seven MeanVC2 voices through the existing FLM1 Python backend. Run `install-meanvc2.ps1` from the extracted portable Windows artifact (requires Python 3 and internet access). It downloads the pinned v1.0.0 MeanVC2 asset archive, checks SHA-256, extracts the models and scripts to `meanvc2-custom/` beside `flamingo-desktop.exe`, and installs numpy, scipy and onnxruntime into its local virtual environment. The neural worker uses 7680-sample chunks at 48 kHz and a bounded queue. Missing runtime files produce a descriptive error. This first integration uses a separate explicit installation script rather than silently downloading models and has not been validated on Cassandra.
+
+### Bundled Windows neural runtime
+
+The Windows CI artifact includes the pinned, SHA-256 verified MeanVC2 ONNX models, voice embeddings and an embedded Python 3.11 runtime with NumPy, SciPy and ONNX Runtime. No Python installation, script execution or download is required on Cassandra. The artifact is larger and must be extracted as a whole.
