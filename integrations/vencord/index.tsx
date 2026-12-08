@@ -64,14 +64,14 @@ export default definePlugin({
     preferVp8(transceiver: RTCRtpTransceiver) {
         if (!settings.store.useWebRTC) return;
         const codecs = RTCRtpSender.getCapabilities("video")?.codecs ?? [];
-        const vp8 = codecs.filter(codec => codec.mimeType.toLowerCase() === "video/vp8");
-        if (vp8.length === 0) {
+        const vp8 = codecs.filter(codec => ["video/vp8", "video/rtx"].includes(codec.mimeType.toLowerCase()));
+        if (!vp8.some(codec => codec.mimeType.toLowerCase() === "video/vp8")) {
             console.warn("Flamingo: VP8 encoder unavailable; keeping default video codecs");
             return;
         }
         try {
             transceiver.setCodecPreferences(vp8);
-            console.info("Flamingo: initial video transceiver restricted to VP8");
+            console.info("Flamingo: initial video transceiver restricted to VP8 and RTX");
         } catch (error) {
             console.warn("Flamingo: could not configure VP8", error);
         }
