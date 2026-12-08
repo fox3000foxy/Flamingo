@@ -5,7 +5,7 @@ import os
 import numpy as np
 ROOT=Path(__file__).resolve().parent
 ONNX_ROOT=Path(os.environ.get('MEANVC2_ONNX_ROOT', '/home/lsannier/voice-conversion-bench/meanvc/meanvc2_onnx'))
-sys.path.insert(0,str(ONNX_ROOT/'tool'))
+sys.path.insert(0,str(ONNX_ROOT/'tool') if (ONNX_ROOT/'tool'/'onnx_stream.py').exists() else str(ROOT))
 from onnx_stream import OnnxStreamingVC,CHUNK
 VOICES=('harper','sebastien','axel','quinn','skye','justus','solara')
 class MeanVC2Backend:

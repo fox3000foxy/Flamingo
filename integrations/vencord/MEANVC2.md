@@ -19,3 +19,13 @@ $env:MEANVC2_ONNX_ROOT = 'C:\path\to\meanvc2_onnx'
 ```
 
 The speaker encoder checkpoint is only needed to *create* new speaker profiles, not for normal conversion. Use **Original** if Custom is not installed. No claim of Windows microphone quality or real-time latency is made until tested on Windows.
+
+## Windows local setup
+
+The repository includes `meanvc2-custom/setup-windows.ps1`. This installs the bridge, the five inference ONNX graphs, seven speaker profiles and a private Python virtual environment under `%APPDATA%\discord\flamingo\meanvc2-custom`. It requires local copies of the model files and profiles; it does **not** download or redistribute weights.
+
+```powershell
+.\src\userplugins\Flamingo\meanvc2-custom\setup-windows.ps1 -ModelSource 'C:\path\to\meanvc2_onnx' -ProfileSource 'C:\path\to\meanvc2-custom'
+```
+
+After setup, the plugin detects the virtual environment and local model directory automatically for the standard Discord profile. Discord PTB/Canary have different user-data roots; set `FLAMINGO_MEANVC2_DIR` accordingly. Restart Discord.

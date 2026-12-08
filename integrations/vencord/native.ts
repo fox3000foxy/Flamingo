@@ -11,10 +11,13 @@ let ready: Promise<boolean> | undefined;
 let owner: number | undefined;
 let epoch = 0;
 let selectedBackend: "native" | "meanvc2" = "meanvc2";
+let runningBackend: "native" | "meanvc2" | undefined;
+let selectedThreads = 2;
+const neuralVoices = new Set(["skye", "harper", "sebastien", "axel", "quinn", "justus", "solara"]);
 let buffer = Buffer.alloc(0);
 let pending: {count:number; resolve:(v:{pcm:Float32Array; nativeMs:number})=>void; reject:(e:Error)=>void; timer:ReturnType<typeof setTimeout>} | undefined;
 function shutdown(error = new Error("Flamingo stopped")) {
-    epoch++; ready = undefined; owner = undefined;
+    epoch++; ready = undefined; owner = undefined; runningBackend = undefined;
     const old = child; child = undefined; buffer = Buffer.alloc(0);
     if (pending) { clearTimeout(pending.timer); pending.reject(error); pending = undefined; }
     old?.kill();
@@ -26,6 +29,7 @@ export function initialize(event: IpcMainInvokeEvent, threads?: number, backend?
     const n = threads ?? 2;
     if (!Number.isInteger(n) || n < 1 || n > 8) throw Error("Invalid thread count");
     selectedBackend = backend;
+    selectedThreads = n;
     owner = event.sender.id;
     const ticket = epoch;
     event.sender.once("destroyed", () => { if(ticket === epoch) shutdown(); });
@@ -38,13 +42,13 @@ export function initialize(event: IpcMainInvokeEvent, threads?: number, backend?
         return new Promise<boolean>((resolve,reject) => {
             const custom = backend === "meanvc2";
             const customDir = process.env.FLAMINGO_MEANVC2_DIR || join(root, "meanvc2-custom");
-            const executable = custom ? (process.env.FLAMINGO_MEANVC2_PYTHON || (process.platform === "win32" ? "python" : "python3")) : join(runtime!, process.platform === "win32" ? "flamingo-server.exe" : "flamingo-server");
+            const executable = custom ? (process.env.FLAMINGO_MEANVC2_PYTHON || (process.platform === "win32" && existsSync(join(customDir, ".venv", "Scripts", "python.exe")) ? join(customDir, ".venv", "Scripts", "python.exe") : (process.platform === "win32" ? "python" : "python3"))) : join(runtime!, process.platform === "win32" ? "flamingo-server.exe" : "flamingo-server");
             if (custom && !existsSync(join(customDir, "stdio_server.py"))) {
                 reject(Error("MeanVC2 not installed. Set FLAMINGO_MEANVC2_DIR to the custom backend folder (see integrations/vencord/MEANVC2.md), or select Original."));
                 return;
             }
             const args = custom ? [join(customDir,"stdio_server.py")] : [root];
-            const w = child = spawn(executable, args, {cwd:custom ? customDir : runtime, windowsHide:true, env:{...process.env, FLAMINGO_THREADS:String(n), FLAMINGO_PROFILE:"1", FLAMINGO_PIPELINE:"1"}});
+            const w = child = spawn(executable, args, {cwd:custom ? customDir : runtime, windowsHide:true, env:{...process.env, MEANVC2_ONNX_ROOT: process.env.MEANVC2_ONNX_ROOT || customDir, FLAMINGO_THREADS:String(n), FLAMINGO_PROFILE:"1", FLAMINGO_PIPELINE:"1"}});
             let initialized = false;
             const timer = setTimeout(()=>fail(Error("Flamingo startup timeout")),120000);
             function fail(e:Error) { clearTimeout(timer); reject(e); if(child===w) shutdown(e); }
@@ -57,7 +61,7 @@ export function initialize(event: IpcMainInvokeEvent, threads?: number, backend?
                 if(!initialized){
                     if(buffer.length<4)return;
                     if(buffer.subarray(0,4).toString()!=="FLM1"){fail(Error("Invalid Flamingo handshake"));return;}
-                    buffer=buffer.subarray(4); initialized=true;clearTimeout(timer);resolve(true);
+                    buffer=buffer.subarray(4); initialized=true; runningBackend = backend; clearTimeout(timer);resolve(true);
                 }
                 if(buffer.length<8)return;
                 const count=buffer.readUInt32LE(0);
@@ -79,6 +83,13 @@ export async function processAudio(event:IpcMainInvokeEvent,pcm:Float32Array, ef
     if(!(pcm instanceof Float32Array)||pcm.length<480||pcm.length>7680||pcm.length%480)throw Error("Expected 1–16 blocks of 480 float32 samples");
     if(owner!==event.sender.id||!ready)throw Error("Initialize Flamingo first");
     await ready;
+    const requiredBackend = selectedBackend === "meanvc2" && !neuralVoices.has(effect) ? "native" : selectedBackend;
+    if (runningBackend !== requiredBackend) {
+        const threads = requiredBackend === "meanvc2" ? 1 : selectedThreads;
+        shutdown();
+        await initialize(event, threads, requiredBackend);
+        selectedBackend = "meanvc2";
+    }
     if(!child||owner!==event.sender.id||pending)throw Error("Flamingo unavailable or busy");
     const id = ["skye","cave","megaphone","space_bunny","robot","deepfried","villain","ghost","tunes","harper","sebastien","axel","quinn","justus","solara"].indexOf(effect); if(id<0)throw Error("Unsupported filter");
     const frame=Buffer.alloc(4+pcm.byteLength);frame.writeUInt32LE(pcm.length | (id << 24));Buffer.from(pcm.buffer,pcm.byteOffset,pcm.byteLength).copy(frame,4);
