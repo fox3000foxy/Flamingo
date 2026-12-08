@@ -9,12 +9,14 @@ let captureEnabled = false;
 let captureGeneration = 0;
 let capturedStream: MediaStream | undefined;
 let captureSourceId: string | undefined;
+let pendingSourceId: string | undefined;
 
 function stopCapture() {
     captureGeneration++;
     capturedStream?.getTracks().forEach(track => track.stop());
     capturedStream = undefined;
     captureSourceId = undefined;
+    pendingSourceId = undefined;
 }
 
 async function attachCapture(engine: any, source: any, context: string) {
@@ -23,6 +25,10 @@ async function attachCapture(engine: any, source: any, context: string) {
     console.info("[Flamingo screen trace] capture request", { context, description, id });
     if (!id || context !== "stream") return;
     if (capturedStream && captureSourceId === id && capturedStream.getVideoTracks().some(track => track.readyState === "live")) return;
+    if (pendingSourceId === id) return;
+    const connection = [...(engine.connections ?? [])].find((c: any) => c.context === "stream" && c.streamUserId === c.userId);
+    if (!connection) { console.info("[Flamingo screen trace] waiting for stream connection"); return; }
+    pendingSourceId = id;
     const generation = ++captureGeneration;
     try {
         const stream = await navigator.mediaDevices.getUserMedia({
@@ -33,12 +39,12 @@ async function attachCapture(engine: any, source: any, context: string) {
         capturedStream?.getTracks().forEach(track => track.stop());
         capturedStream = stream;
         captureSourceId = id;
-        const connection = [...(engine.connections ?? [])].find((c: any) => c.context === "stream" && c.streamUserId === c.userId);
-        if (!connection) { console.warn("[Flamingo screen trace] no matching stream connection"); stopCapture(); return; }
+
         const listeners = new Map<string, Set<Function>>();
         const desktop = {
             stream, id,
             getStreamId: () => id,
+            refreshSpeaking() {},
             addListener(name: string, fn: Function) {
                 if (!listeners.has(name)) listeners.set(name, new Set());
                 listeners.get(name)!.add(fn);
@@ -63,6 +69,7 @@ async function attachCapture(engine: any, source: any, context: string) {
             }
         }, { once: true });
     } catch (error) { console.warn("[Flamingo screen trace] capture failed", error); }
+    finally { if (pendingSourceId === id) pendingSourceId = undefined; }
 }
 
 
