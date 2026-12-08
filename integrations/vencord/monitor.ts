@@ -3,6 +3,7 @@ const native = () => VencordNative.pluginHelpers.Flamingo as PluginNative<typeof
 let generation = 0;
 let cleanup: (() => void) | undefined;
 let inFlight: Promise<unknown> = Promise.resolve();
+export function monitorActive() { return cleanup !== undefined; }
 export function stopMonitor() { generation++; cleanup?.(); cleanup = undefined; }
 export async function startMonitor(effect: string, onStopped: (error?: string) => void) {
     stopMonitor();
@@ -69,7 +70,7 @@ export async function startMonitor(effect: string, onStopped: (error?: string) =
                 input.splice(best, chunk);
                 console.debug("Flamingo monitor: dropped queued audio", { rtf: processed ? elapsed / (processed / 48) : 0, nativeRtf: processed ? nativeMs / (processed / 48) : 0, backlogMs: input.length / 48 });
             }
-            if (output.length >= 15360) primed = true;
+            if (output.length >= 7680) primed = true;
             if (primed && output.length >= out.length) out.set(output.splice(0,out.length));
             else primed = false;
             void pump();

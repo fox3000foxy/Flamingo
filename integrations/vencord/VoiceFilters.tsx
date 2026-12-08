@@ -1,5 +1,5 @@
-import { outgoingEnabled, setOutgoingEffect } from "./outgoing";
-import { startMonitor, stopMonitor } from "./monitor";
+import { setOutgoingEffect } from "./outgoing";
+import { monitorActive, startMonitor, stopMonitor } from "./monitor";
 import { setToolbarFilterActive } from "./toolbarIcon";
 import { useState, useEffect, useRef } from "@webpack/common";
 import "./voiceFilters.css";
@@ -12,9 +12,9 @@ let lastSelected: string | null = null;
 export function VoiceFilters() {
     const [selected, setSelected] = useState<string | null>(lastSelected);
     const [query, setQuery] = useState("");
-    const [monitoring, setMonitoring] = useState(false);
+    const [monitoring, setMonitoring] = useState(monitorActive());
     const [starting, setStarting] = useState(false);
-    useEffect(() => () => stopMonitor(), []);
+    // The context menu unmounts on close; monitoring must survive that unmount.
     function select(id: string | null) { if (id !== lastSelected) { stopMonitor(); setMonitoring(false); const sound = id === null ? "4efc0660230ee7e0" : lastSelected === null ? "7cbc98f8fbc62ae5" : "a06233af8792a806"; const audio = new Audio("https://discord.com/assets/" + sound + ".mp3"); audio.volume = 0.4; void audio.play().catch(() => {}); } lastSelected = id; setOutgoingEffect(id); setSelected(id); setToolbarFilterActive(id !== null); }
     const [playing, setPlaying] = useState<string | null>(null);
     const [error, setError] = useState("");
@@ -46,7 +46,7 @@ export function VoiceFilters() {
         {selected && <div className="flamingo-active"><div className="flamingo-bg flamingo-highlight"/><div className="flamingo-bg" style={{backgroundColor: voices.find(v=>v.id===selected)?.baseColor, backgroundImage: voices.find(v=>v.id===selected)?.splashGradient}}/>
             <div className="flamingo-portrait"><img src={voices.find(v=>v.id===selected)?.icon} alt="" /></div>
             <div className="flamingo-description-wrap"><div className="flamingo-description"><small>Voice Filter</small><strong>{selected==="villain"?"Cyber Boss":voices.find(v=>v.id===selected)?.name}</strong></div></div><div className="flamingo-actions">
-            <button aria-label={monitoring?"Stop listening":"Listen to converted voice"} title="Experimental local playback · use headphones" className="flamingo-ear" disabled={outgoingEnabled() || starting || !["skye","cave","megaphone","space_bunny","robot","deepfried","villain","ghost","tunes","harper","sebastien","axel","quinn","justus","solara"].includes(selected)} aria-pressed={monitoring} onClick={async e=>{e.stopPropagation();if(monitoring){stopMonitor();setMonitoring(false);return;}setStarting(true);try{setError("");await startMonitor(selected,error=>{setMonitoring(false);if(error)setError(error);});setMonitoring(true);}catch(e){setError(String(e));}finally{setStarting(false);}}}><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">{earPaths[monitoring?1:0].map(d=><path key={d} d={d}/>)}</svg></button>
+            <button aria-label={monitoring?"Stop listening":"Listen to converted voice"} title="Experimental local playback · use headphones" className="flamingo-ear" disabled={starting || !["skye","cave","megaphone","space_bunny","robot","deepfried","villain","ghost","tunes","harper","sebastien","axel","quinn","justus","solara"].includes(selected)} aria-pressed={monitoring} onClick={async e=>{e.stopPropagation();if(monitoring){stopMonitor();setMonitoring(false);return;}setStarting(true);try{setError("");await startMonitor(selected,error=>{setMonitoring(false);if(error)setError(error);});setMonitoring(true);}catch(e){setError(String(e));}finally{setStarting(false);}}}><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">{earPaths[monitoring?1:0].map(d=><path key={d} d={d}/>)}</svg></button>
             <button className="flamingo-remove" aria-label="Remove filter" onClick={e=>{e.stopPropagation();select(null);}}><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fillRule="evenodd" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20ZM8.7 7.3 12 10.6l3.3-3.3 1.4 1.4-3.3 3.3 3.3 3.3-1.4 1.4-3.3-3.3-3.3 3.3-1.4-1.4 3.3-3.3-3.3-3.3 1.4-1.4Z" clipRule="evenodd"/></svg></button>
         </div></div>}
         {error && <p>{error}</p>}
