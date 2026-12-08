@@ -6,12 +6,10 @@ import { startMicrophoneMenu, stopMicrophoneMenu } from "./microphoneMenu";
 import { startToolbarIcon, stopToolbarIcon } from "./toolbarIcon";
 import { stopOutgoing } from "./outgoing";
 import { stopMonitor } from "./monitor";
-import { injectTestStoreDevice, removeTestStoreDevice } from "./testStoreDevice";
 import { startCaptureDiagnostics, stopCaptureDiagnostics, setCaptureTestDevice } from "./captureDiagnostics";
 
 const Native = () => VencordNative.pluginHelpers.Flamingo as PluginNative<typeof import("./native")>;
 const settings = definePluginSettings({
-    storeTestDevice: { type: OptionType.BOOLEAN, description: "Pre-inject Flamingo Virtual Microphone into the MediaEngineStore menu for selection diagnostics only. No audio device is created.", default: false, onChange: (enabled: boolean) => {if(enabled) injectTestStoreDevice(); else removeTestStoreDevice();} },
     captureTestDevice: { type: OptionType.BOOLEAN, description: "Experimental: add a fake Flamingo Test Microphone to renderer enumerateDevices results. Never select it for calls. Requires Capture Diagnostics and a device list refresh.", default: false, onChange: (enabled: boolean) => { setCaptureTestDevice(enabled); } },
     captureDiagnostics: { type: OptionType.BOOLEAN, description: "Log getUserMedia and enumerateDevices calls in the Discord renderer (no audio interception). View logs in DevTools. Restart voice capture after enabling.", default: false, onChange: (enabled: boolean) => { if(enabled) {startCaptureDiagnostics();setCaptureTestDevice(settings.store.captureTestDevice);} else stopCaptureDiagnostics(); } },
     backend: { type: OptionType.SELECT, description: "Custom MeanVC2 is the default neural voice converter. Original is our port of Discord discord_voice_filters-1.node; it can struggle to maintain RTF < 1 on lower-end CPUs. DSP filters use Original.", options: [{label:"Custom (MeanVC2)",value:"meanvc2",default:true},{label:"Original (discord_voice_filters-1.node port)",value:"native"}], onChange: async () => { stopMonitor(); await Native().stopEngine(); await Native().initialize(settings.store.backend === "meanvc2" ? 1 : settings.store.threads, (settings.store.backend === "meanvc2" ? "meanvc2" : "native")); } },
@@ -22,6 +20,6 @@ export default definePlugin({
     description: "Experimental local restoration of Discord voice filters.",
     authors: [{ name: "fox3000foxy", id: 724847846897221642n }],
     settings,
-    start() { stopOutgoing(); if(settings.store.storeTestDevice) injectTestStoreDevice(); if(settings.store.captureDiagnostics) {startCaptureDiagnostics();setCaptureTestDevice(settings.store.captureTestDevice);} startDiagnostics(); startMicrophoneMenu(); startToolbarIcon(); void Native()?.initialize(settings.store.backend === "meanvc2" ? 1 : settings.store.threads, (settings.store.backend === "meanvc2" ? "meanvc2" : "native")).catch(e => console.error("Flamingo preload", e)); },
-    stop() { removeTestStoreDevice(); stopCaptureDiagnostics(); stopOutgoing(); stopMonitor(); stopToolbarIcon(); stopMicrophoneMenu(); stopDiagnostics(); void Native()?.stopEngine().catch(() => {}); }
+    start() { stopOutgoing();  if(settings.store.captureDiagnostics) {startCaptureDiagnostics();setCaptureTestDevice(settings.store.captureTestDevice);} startDiagnostics(); startMicrophoneMenu(); startToolbarIcon(); void Native()?.initialize(settings.store.backend === "meanvc2" ? 1 : settings.store.threads, (settings.store.backend === "meanvc2" ? "meanvc2" : "native")).catch(e => console.error("Flamingo preload", e)); },
+    stop() { stopCaptureDiagnostics(); stopOutgoing(); stopMonitor(); stopToolbarIcon(); stopMicrophoneMenu(); stopDiagnostics(); void Native()?.stopEngine().catch(() => {}); }
 });
