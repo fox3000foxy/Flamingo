@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Read-only tracing of the browser engine's Go Live source handoff.
+// Trace and optional Electron capture bridge for WebRTC Go Live.
 import { MediaEngineStore } from "@webpack/common";
 
 const originals = new Map<string, Function>();
@@ -18,10 +18,12 @@ function stopCapture() {
 }
 
 async function attachCapture(engine: any, source: any, context: string) {
-    const generation = ++captureGeneration;
-    const id = source?.desktopDescription?.id;
+    const description = source?.desktopDescription;
+    const id = description?.id;
+    console.info("[Flamingo screen trace] capture request", { context, description, id });
     if (!id || context !== "stream") return;
     if (capturedStream && captureSourceId === id && capturedStream.getVideoTracks().some(track => track.readyState === "live")) return;
+    const generation = ++captureGeneration;
     try {
         const stream = await navigator.mediaDevices.getUserMedia({
             audio: false,
@@ -32,7 +34,7 @@ async function attachCapture(engine: any, source: any, context: string) {
         capturedStream = stream;
         captureSourceId = id;
         const connection = [...(engine.connections ?? [])].find((c: any) => c.context === "stream" && c.streamUserId === c.userId);
-        if (!connection) { stopCapture(); return; }
+        if (!connection) { console.warn("[Flamingo screen trace] no matching stream connection"); stopCapture(); return; }
         const listeners = new Map<string, Set<Function>>();
         const desktop = {
             stream, id,
@@ -46,8 +48,14 @@ async function attachCapture(engine: any, source: any, context: string) {
             destroy() { stream.getTracks().forEach(track => track.stop()); },
             reset() {}
         };
+        console.info("[Flamingo screen trace] attaching", { id, tracks: stream.getVideoTracks().length, hasSetter: typeof connection.setDesktopInput });
         connection.setDesktopInput(desktop);
-        console.info("[Flamingo screen trace] capture attached", { id, tracks: stream.getVideoTracks().length });
+        console.info("[Flamingo screen trace] capture attached", {
+            id, tracks: stream.getVideoTracks().length,
+            desktopPresent: !!connection.input?.desktop,
+            senderTrack: connection.videoTransceiver?.sender.track?.label ?? null,
+            direction: connection.videoTransceiver?.direction
+        });
         stream.getVideoTracks()[0]?.addEventListener("ended", () => {
             if (capturedStream === stream) {
                 connection.setDesktopInput(null);
