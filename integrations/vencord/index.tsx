@@ -11,6 +11,7 @@ import { startCaptureDiagnostics, stopCaptureDiagnostics, setCaptureTestDevice }
 
 const Native = () => VencordNative.pluginHelpers.Flamingo as PluginNative<typeof import("./native")>;
 const settings = definePluginSettings({
+    useWebRTC: { type: OptionType.BOOLEAN, description: "Experimental: prefer Discord browser WebRTC media engine over native. May disable desktop-only camera and screen sharing features. Requires a full Discord restart.", default: false },
     deviceTrace: { type: OptionType.BOOLEAN, description: "Read-only trace of Discord microphone store changes and setInputDevice source in DevTools.", default: false, onChange: (enabled: boolean) => {if(enabled) startDeviceTrace(); else stopDeviceTrace();} },
     captureTestDevice: { type: OptionType.BOOLEAN, description: "Experimental: add a fake Flamingo Test Microphone to renderer enumerateDevices results. Never select it for calls. Requires Capture Diagnostics and a device list refresh.", default: false, onChange: (enabled: boolean) => { setCaptureTestDevice(enabled); } },
     captureDiagnostics: { type: OptionType.BOOLEAN, description: "Log getUserMedia and enumerateDevices calls in the Discord renderer (no audio interception). View logs in DevTools. Restart voice capture after enabling.", default: false, onChange: (enabled: boolean) => { if(enabled) {startCaptureDiagnostics();setCaptureTestDevice(settings.store.captureTestDevice);} else stopCaptureDiagnostics(); } },
@@ -22,6 +23,13 @@ export default definePlugin({
     description: "Experimental local restoration of Discord voice filters.",
     authors: [{ name: "fox3000foxy", id: 724847846897221642n }],
     settings,
+    patches: [{
+        find: ".Ku.NATIVE,",
+        replacement: {
+            match: /\[(\i)\.Ku\.NATIVE,\1\.Ku\.WEBRTC\]\.find\(/,
+            replace: "($self.settings.store.useWebRTC?[$1.Ku.WEBRTC,$1.Ku.NATIVE]:[$1.Ku.NATIVE,$1.Ku.WEBRTC]).find("
+        }
+    }],
     start() { stopOutgoing(); if(settings.store.deviceTrace) startDeviceTrace();  if(settings.store.captureDiagnostics) {startCaptureDiagnostics();setCaptureTestDevice(settings.store.captureTestDevice);} startDiagnostics(); startMicrophoneMenu(); startToolbarIcon(); void Native()?.initialize(settings.store.backend === "meanvc2" ? 1 : settings.store.threads, (settings.store.backend === "meanvc2" ? "meanvc2" : "native")).catch(e => console.error("Flamingo preload", e)); },
     stop() { stopDeviceTrace(); stopCaptureDiagnostics(); stopOutgoing(); stopMonitor(); stopToolbarIcon(); stopMicrophoneMenu(); stopDiagnostics(); void Native()?.stopEngine().catch(() => {}); }
 });
