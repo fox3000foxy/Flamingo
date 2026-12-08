@@ -1,5 +1,6 @@
 // MeanVC2 FLM1 protocol bridge. Runs outside the WASAPI callback.
 use std::io::{Read, Write};
+use std::fs::OpenOptions;
 use std::path::Path;
 use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex};
@@ -22,14 +23,17 @@ pub fn launch(root: &Path, effect: &str, queue: Arc<Mutex<VecDeque<f32>>>, recei
     if !script.is_file() { return Err(format!("MeanVC2 missing: {}", script.display())); }
     let python = directory.join("python").join("python.exe");
     if !python.is_file() { return Err(format!("MeanVC2 Python missing: {}", python.display())); }
+    let log_path = root.join("meanvc2-error.log");
+    let log = OpenOptions::new().create(true).append(true).open(&log_path)
+        .map_err(|e| format!("Cannot open neural log: {e}"))?;
     let mut child = Command::new(python).arg(script).current_dir(&directory)
         .env("MEANVC2_ONNX_ROOT", &directory).env("FLAMINGO_THREADS", "2")
-        .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null())
+        .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::from(log))
         .creation_flags_hidden().spawn().map_err(|e| e.to_string())?;
     let mut stdout = child.stdout.take().ok_or("Missing MeanVC2 stdout")?;
     let mut stdin = child.stdin.take().ok_or("Missing MeanVC2 stdin")?;
     let mut handshake = [0u8;4];
-    stdout.read_exact(&mut handshake).map_err(|e| format!("MeanVC2 startup: {e}"))?;
+    stdout.read_exact(&mut handshake).map_err(|e| format!("MeanVC2 startup failed: {e}. See {}", log_path.display()))?;
     if &handshake != b"FLM1" { return Err("Invalid MeanVC2 handshake".into()); }
     let index = NAMES.iter().position(|name| *name == effect).ok_or("Unknown neural voice")? as u32;
     let thread = std::thread::spawn(move || {

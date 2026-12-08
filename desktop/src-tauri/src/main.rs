@@ -56,10 +56,11 @@ fn stop_audio(state: tauri::State<'_, AudioState>) -> Result<(), String> {
 }
 
 #[tauri::command]
-fn start_audio(state: tauri::State<'_, AudioState>, path: String, effect: String, input: String, output: String) -> Result<(), String> {
+async fn start_audio(state: tauri::State<'_, AudioState>, path: String, effect: String, input: String, output: String) -> Result<(), String> {
     let (reply, receiver) = mpsc::channel();
     state.sender.send(AudioCommand::Start { path, effect, input, output, reply }).map_err(|e| e.to_string())?;
-    receiver.recv().map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(move || receiver.recv().map_err(|e| e.to_string())?)
+        .await.map_err(|e| e.to_string())?
 }
 
 struct AudioStreams {
