@@ -6,6 +6,7 @@ import { appendFileSync } from "node:fs";
 import { join } from "node:path";
 import { existsSync } from "node:fs";
 const { install, installModels, installAuxiliary } = require("./download.cjs");
+const { installMeanVC2 } = require("./meanvc2-install.cjs");
 let child: ChildProcessWithoutNullStreams | undefined;
 let ready: Promise<boolean> | undefined;
 let owner: number | undefined;
@@ -37,12 +38,13 @@ export function initialize(event: IpcMainInvokeEvent, threads?: number, backend?
         const root = join(app.getPath("userData"), "flamingo");
         const runtime = backend === "native" ? await install(root) : undefined;
         if (backend === "native") { await installModels(root); await installAuxiliary(root); }
+        const customInstall = backend === "meanvc2" && !process.env.FLAMINGO_MEANVC2_DIR ? await installMeanVC2(root) : undefined;
 
         if(ticket !== epoch || event.sender.isDestroyed()) throw Error("Startup cancelled");
         return new Promise<boolean>((resolve,reject) => {
             const custom = backend === "meanvc2";
-            const customDir = process.env.FLAMINGO_MEANVC2_DIR || join(root, "meanvc2-custom");
-            const executable = custom ? (process.env.FLAMINGO_MEANVC2_PYTHON || (process.platform === "win32" && existsSync(join(customDir, ".venv", "Scripts", "python.exe")) ? join(customDir, ".venv", "Scripts", "python.exe") : (process.platform === "win32" ? "python" : "python3"))) : join(runtime!, process.platform === "win32" ? "flamingo-server.exe" : "flamingo-server");
+            const customDir = process.env.FLAMINGO_MEANVC2_DIR || customInstall?.dir || join(root, "meanvc2-custom");
+            const executable = custom ? (process.env.FLAMINGO_MEANVC2_PYTHON || customInstall?.python || (process.platform === "win32" && existsSync(join(customDir, ".venv", "Scripts", "python.exe")) ? join(customDir, ".venv", "Scripts", "python.exe") : (process.platform === "win32" ? "python" : "python3"))) : join(runtime!, process.platform === "win32" ? "flamingo-server.exe" : "flamingo-server");
             if (custom && !existsSync(join(customDir, "stdio_server.py"))) {
                 reject(Error("MeanVC2 not installed. Set FLAMINGO_MEANVC2_DIR to the custom backend folder (see integrations/vencord/MEANVC2.md), or select Original."));
                 return;
