@@ -104,5 +104,7 @@ jobs:
             name=$(basename "$d")
             (cd "$d" && zip -qr "../../release/$name.zip" .)
           done
+          gh release download v0.2.0-alpha.3 --repo "$GITHUB_REPOSITORY" --pattern 'flamingo-meanvc2-assets-v2.zip' --dir release
+          echo '65628c94d36452ca211e64f372a458edd3868c872a92d22a1d4ac0d955438c53  release/flamingo-meanvc2-assets-v2.zip' | sha256sum -c -
           (cd release && sha256sum *.zip > SHA256SUMS)
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes --prerelease release/*
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes release/*

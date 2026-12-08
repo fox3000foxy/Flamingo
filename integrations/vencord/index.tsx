@@ -9,13 +9,13 @@ import { stopMonitor } from "./monitor";
 
 const Native = () => VencordNative.pluginHelpers.Flamingo as PluginNative<typeof import("./native")>;
 const settings = definePluginSettings({
-    useWebRTC: { type: OptionType.BOOLEAN, description: "Experimental: prefer Discord browser WebRTC media engine over native. May disable desktop-only camera and screen sharing features. Requires a full Discord restart.", default: false },
+    useWebRTC: { type: OptionType.BOOLEAN, description: "Use the WebRTC media engine for voice filters, camera and screen sharing. Requires a full Discord restart.", default: true },
     backend: { type: OptionType.SELECT, description: "Custom MeanVC2 is the default neural voice converter. Original is our port of Discord discord_voice_filters-1.node; it can struggle to maintain RTF < 1 on lower-end CPUs. DSP filters use Original.", options: [{label:"Custom (MeanVC2)",value:"meanvc2",default:true},{label:"Original (discord_voice_filters-1.node port)",value:"native"}], onChange: async () => { stopMonitor(); await Native().stopEngine(); await Native().initialize(settings.store.backend === "meanvc2" ? 1 : settings.store.threads, (settings.store.backend === "meanvc2" ? "meanvc2" : "native")); } },
     threads: { type: OptionType.SLIDER, description: "Native Flamingo ONNX threads. MeanVC2 currently uses one CPU thread for best measured throughput.", default: 2, markers: [1,2,3,4,5,6,7,8], stickToMarkers: true, onChange: async (n: number) => { stopMonitor(); await Native().stopEngine(); await Native().initialize(settings.store.backend === "meanvc2" ? 1 : n, (settings.store.backend === "meanvc2" ? "meanvc2" : "native")); } },
 });
 export default definePlugin({
     name: "Flamingo",
-    description: "Experimental local restoration of Discord voice filters.",
+    description: "Local restoration of Discord voice filters.",
     authors: [{ name: "fox3000foxy", id: 724847846897221642n }],
     settings,
     patches: [{
@@ -72,7 +72,6 @@ export default definePlugin({
             console.warn("Flamingo: no VP8/RTX codec pair in local offer; keeping", requested);
             return requested;
         }
-        console.info("Flamingo: selecting VP8 instead of H264", vp8.payloadType, vp8.rtxPayloadType);
         return vp8.name;
     },
     preferVp8(transceiver: RTCRtpTransceiver) {
@@ -85,7 +84,6 @@ export default definePlugin({
         }
         try {
             transceiver.setCodecPreferences(vp8);
-            console.info("Flamingo: initial video transceiver restricted to VP8 and RTX");
         } catch (error) {
             console.warn("Flamingo: could not configure VP8", error);
         }
