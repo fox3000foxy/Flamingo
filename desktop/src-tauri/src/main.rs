@@ -2,11 +2,35 @@ use std::ffi::CString;
 use std::os::raw::{c_char, c_float, c_int, c_uint, c_void};
 use std::path::Path;
 use std::collections::VecDeque;
-use std::sync::{Arc, Mutex};
+use std::sync::{mpsc, Arc, Mutex};
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 
-struct AudioState {
-    streams: Option<(cpal::Stream, cpal::Stream)>,
+enum AudioCommand {
+    Start { path: String, effect: String, input: String, output: String, reply: mpsc::Sender<Result<(), String>> },
+    Stop { reply: mpsc::Sender<Result<(), String>> },
+}
+
+struct AudioState { sender: mpsc::Sender<AudioCommand> }
+
+fn audio_worker(receiver: mpsc::Receiver<AudioCommand>) {
+    let mut streams: Option<(cpal::Stream, cpal::Stream)> = None;
+    for command in receiver {
+        match command {
+            AudioCommand::Start { path, effect, input, output, reply } => {
+                streams.take();
+                let result = create_audio_streams(path, effect, input, output);
+                let response = match result {
+                    Ok(active) => { streams = Some(active); Ok(()) },
+                    Err(error) => Err(error),
+                };
+                let _ = reply.send(response);
+            }
+            AudioCommand::Stop { reply } => {
+                streams.take();
+                let _ = reply.send(Ok(()));
+            }
+        }
+    }
 }
 
 #[derive(serde::Serialize)]
@@ -23,16 +47,20 @@ fn audio_devices() -> Result<AudioDevices, String> {
 }
 
 #[tauri::command]
-fn stop_audio(state: tauri::State<'_, Mutex<AudioState>>) -> Result<(), String> {
-    state.lock().map_err(|e| e.to_string())?.streams.take();
-    Ok(())
+fn stop_audio(state: tauri::State<'_, AudioState>) -> Result<(), String> {
+    let (reply, receiver) = mpsc::channel();
+    state.sender.send(AudioCommand::Stop { reply }).map_err(|e| e.to_string())?;
+    receiver.recv().map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
-fn start_audio(state: tauri::State<'_, Mutex<AudioState>>, path: String, effect: String, input: String, output: String) -> Result<(), String> {
-    // Start from a clean state; a failed setup leaves no active streams.
-    let mut guard = state.lock().map_err(|e| e.to_string())?;
-    guard.streams.take();
+fn start_audio(state: tauri::State<'_, AudioState>, path: String, effect: String, input: String, output: String) -> Result<(), String> {
+    let (reply, receiver) = mpsc::channel();
+    state.sender.send(AudioCommand::Start { path, effect, input, output, reply }).map_err(|e| e.to_string())?;
+    receiver.recv().map_err(|e| e.to_string())?
+}
+
+fn create_audio_streams(path: String, effect: String, input: String, output: String) -> Result<(cpal::Stream, cpal::Stream), String> {
     let host = cpal::default_host();
     let input_device = host.input_devices().map_err(|e| e.to_string())?
         .find(|d| d.name().ok().as_deref() == Some(&input)).ok_or("Input device not found")?;
@@ -95,8 +123,7 @@ fn start_audio(state: tauri::State<'_, Mutex<AudioState>>, path: String, effect:
     }, |error| eprintln!("Flamingo playback: {error}"), None).map_err(|e| e.to_string())?;
     playback.play().map_err(|e| e.to_string())?;
     capture.play().map_err(|e| e.to_string())?;
-    guard.streams = Some((capture, playback));
-    Ok(())
+    Ok((capture, playback))
 }
 
 
@@ -140,8 +167,10 @@ fn test_effect(path: String, effect: String) -> Result<String, String> {
 }
 
 fn main() {
+    let (sender, receiver) = mpsc::channel();
+    std::thread::spawn(move || audio_worker(receiver));
     tauri::Builder::default()
-        .manage(Mutex::new(AudioState { streams: None }))
+        .manage(AudioState { sender })
         .invoke_handler(tauri::generate_handler![engine_status, test_effect, audio_devices, start_audio, stop_audio])
         .run(tauri::generate_context!())
         .expect("Failed to start Flamingo Desktop");
