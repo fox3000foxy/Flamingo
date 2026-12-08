@@ -54,6 +54,15 @@ export default definePlugin({
             replace: "$1,$self.preferVp8(this.videoTransceiver)"
         }
     }, {
+        // Discord's codec event may select H264 even when the local video
+        // transceiver can only encode VP8. Keep its codec and RTX PT aligned.
+        find: "Renegotiating: Codecs changed",
+        predicate: () => settings.store.useWebRTC,
+        replacement: {
+            match: /setCodecs\((\i),(\i),(\i)\)\{/,
+            replace: "$&$2=$self.selectVideoCodec(this,$2);"
+        }
+    }, {
         find: "getSupportedSecureFramesProtocolVersion called before DAVE was initialized",
         predicate: () => settings.store.useWebRTC,
         replacement: {
@@ -61,6 +70,16 @@ export default definePlugin({
             replace: "if(false)"
         }
     }],
+    selectVideoCodec(connection: { codecs?: Array<{ name: string; type: string; payloadType: number; rtxPayloadType: number | null }> }, requested: string) {
+        if (!settings.store.useWebRTC || requested.toUpperCase() !== "H264") return requested;
+        const vp8 = connection.codecs?.find(codec => codec.type === "video" && codec.name.toUpperCase() === "VP8" && codec.rtxPayloadType != null);
+        if (!vp8) {
+            console.warn("Flamingo: no VP8/RTX codec pair in local offer; keeping", requested);
+            return requested;
+        }
+        console.info("Flamingo: selecting VP8 instead of H264", vp8.payloadType, vp8.rtxPayloadType);
+        return vp8.name;
+    },
     preferVp8(transceiver: RTCRtpTransceiver) {
         if (!settings.store.useWebRTC) return;
         const codecs = RTCRtpSender.getCapabilities("video")?.codecs ?? [];
