@@ -98,6 +98,6 @@ export default definePlugin({
             console.warn("Flamingo: could not configure VP8", error);
         }
     },
-    start() { stopOutgoing(); if(settings.store.deviceTrace) startDeviceTrace(); if(settings.store.screenShareTrace) startScreenShareTrace(); if(settings.store.screenShareCapture) setScreenShareCapture(true);  if(settings.store.captureDiagnostics) {startCaptureDiagnostics();setCaptureTestDevice(settings.store.captureTestDevice);} startDiagnostics(); startMicrophoneMenu(); startToolbarIcon(); void Native()?.initialize(settings.store.backend === "meanvc2" ? 1 : settings.store.threads, (settings.store.backend === "meanvc2" ? "meanvc2" : "native")).catch(e => console.error("Flamingo preload", e)); },
+    start() { stopOutgoing(); if(settings.store.deviceTrace) startDeviceTrace(); if(settings.store.screenShareTrace) startScreenShareTrace(); setScreenShareCapture(settings.store.screenShareCapture);  if(settings.store.captureDiagnostics) {startCaptureDiagnostics();setCaptureTestDevice(settings.store.captureTestDevice);} startDiagnostics(); startMicrophoneMenu(); startToolbarIcon(); void Native()?.initialize(settings.store.backend === "meanvc2" ? 1 : settings.store.threads, (settings.store.backend === "meanvc2" ? "meanvc2" : "native")).catch(e => console.error("Flamingo preload", e)); },
     stop() { stopDeviceTrace(); setScreenShareCapture(false); stopScreenShareTrace(); stopCaptureDiagnostics(); stopOutgoing(); stopMonitor(); stopToolbarIcon(); stopMicrophoneMenu(); stopDiagnostics(); void Native()?.stopEngine().catch(() => {}); }
 });

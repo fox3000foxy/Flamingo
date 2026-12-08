@@ -80,6 +80,7 @@ function install() {
                 args: args.map(arg => typeof arg === "object" && arg !== null
                     ? { keys: Object.keys(arg), desktopDescription: arg.desktopDescription, cameraDescription: arg.cameraDescription }
                     : arg),
+                captureEnabled,
                 pending: Object.keys(this.pendingDesktopInputs ?? {}),
                 connections: [...(this.connections ?? [])].map((c: any) => ({ context: c.context, streamUserId: c.streamUserId, userId: c.userId }))
             });
@@ -108,6 +109,7 @@ export function startScreenShareTrace() {
 }
 export function setScreenShareCapture(enabled: boolean) {
     captureEnabled = enabled;
+    console.info("[Flamingo screen trace] capture toggle", { enabled });
     if (!enabled) stopCapture();
     if (enabled) startScreenShareTrace();
 }
