@@ -9,6 +9,7 @@ let child: ChildProcessWithoutNullStreams | undefined;
 let ready: Promise<boolean> | undefined;
 let owner: number | undefined;
 let epoch = 0;
+let selectedBackend: "native" | "meanvc2" = "native";
 let buffer = Buffer.alloc(0);
 let pending: {count:number; resolve:(v:{pcm:Float32Array; nativeMs:number})=>void; reject:(e:Error)=>void; timer:ReturnType<typeof setTimeout>} | undefined;
 function shutdown(error = new Error("Flamingo stopped")) {
@@ -17,11 +18,13 @@ function shutdown(error = new Error("Flamingo stopped")) {
     if (pending) { clearTimeout(pending.timer); pending.reject(error); pending = undefined; }
     old?.kill();
 }
-export function initialize(event: IpcMainInvokeEvent, threads?: number, backend: "native" | "meanvc2" = "native") {
+export function initialize(event: IpcMainInvokeEvent, threads?: number, backend?: "native" | "meanvc2") {
+    backend ??= selectedBackend;
     if (owner !== undefined && owner !== event.sender.id) throw Error("Flamingo already in use");
     if (ready) return ready;
     const n = threads ?? 2;
     if (!Number.isInteger(n) || n < 1 || n > 8) throw Error("Invalid thread count");
+    selectedBackend = backend;
     owner = event.sender.id;
     const ticket = epoch;
     event.sender.once("destroyed", () => { if(ticket === epoch) shutdown(); });
