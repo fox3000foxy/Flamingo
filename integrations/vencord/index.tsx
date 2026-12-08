@@ -29,6 +29,13 @@ export default definePlugin({
             match: /\[(\i)\.Ku\.NATIVE,\1\.Ku\.WEBRTC\]\.find\(/,
             replace: "($self.settings.store.useWebRTC?[$1.Ku.WEBRTC,$1.Ku.NATIVE]:[$1.Ku.NATIVE,$1.Ku.WEBRTC]).find("
         }
+    }, {
+        find: "getSupportedSecureFramesProtocolVersion called before DAVE was initialized",
+        predicate: () => settings.store.useWebRTC,
+        replacement: {
+            match: /if\(!\i\.fetchDave\)/,
+            replace: "if(false)"
+        }
     }],
     start() { stopOutgoing(); if(settings.store.deviceTrace) startDeviceTrace();  if(settings.store.captureDiagnostics) {startCaptureDiagnostics();setCaptureTestDevice(settings.store.captureTestDevice);} startDiagnostics(); startMicrophoneMenu(); startToolbarIcon(); void Native()?.initialize(settings.store.backend === "meanvc2" ? 1 : settings.store.threads, (settings.store.backend === "meanvc2" ? "meanvc2" : "native")).catch(e => console.error("Flamingo preload", e)); },
     stop() { stopDeviceTrace(); stopCaptureDiagnostics(); stopOutgoing(); stopMonitor(); stopToolbarIcon(); stopMicrophoneMenu(); stopDiagnostics(); void Native()?.stopEngine().catch(() => {}); }
