@@ -13,7 +13,7 @@ app.innerHTML = `
   <div class="search-wrap"><input id="search" type="search" placeholder="Search Voice Filters" aria-label="Search Voice Filters" /></div>
   <div class="flamingo-grid" id="filters"></div>
   <div class="flamingo-active" id="active"><div class="empty">Select a voice filter</div></div>
-  <p class="footnote">Neural voices are displayed for reference; this preview supports DSP processing only.</p></section>
+  <p class="footnote">Neural voices require a local MeanVC2 runtime installed alongside the application.</p></section>
   <aside class="settings"><h2>Audio settings</h2><p class="muted">The native engine loads automatically from the application folder.</p>
   <div class="engine"><span class="indicator"></span><span id="engine-status">Checking native engine...</span></div>
   <label for="input-device">Microphone</label><select id="input-device"></select>
@@ -46,7 +46,6 @@ function render() {
     button.innerHTML = `<span class="portrait" style="background:radial-gradient(at 50% 100%,${voice.colors[1]}99,transparent),radial-gradient(at 0 50%,${voice.colors[0]}55,transparent)"><img src="${voice.icon}" alt="" class="flamingo-thumb flamingo-thumb-${voice.id}" /></span><span class="voice-name">${voice.id === "villain" ? "Cyber Boss" : voice.name}</span>${neural.has(voice.id) ? '<span class="neural-tag">Neural</span>' : ''}`;
     button.onclick = () => {
       if (running) { status.textContent = "Stop audio before switching filters"; return; }
-      if (neural.has(voice.id)) { status.textContent = "Neural backend is not connected yet"; return; }
       selected = selected === voice.id ? null : voice.id;
       render();
     };
@@ -96,7 +95,7 @@ async function refreshDevices() {
 }
 document.querySelector<HTMLButtonElement>("#refresh-devices")!.onclick = () => void refreshDevices();
 document.querySelector<HTMLButtonElement>("#start-audio")!.onclick = async () => {
-  if (!selected) { status.textContent = "Select a DSP filter first"; return; }
+  if (!selected) { status.textContent = "Select a voice filter first"; return; }
   try {
     await invoke("start_audio", {path: "", effect: names[selected] ?? selected, input: input.value, output: output.value});
     running = true; status.textContent = `Streaming ${selected} to ${output.value}`;

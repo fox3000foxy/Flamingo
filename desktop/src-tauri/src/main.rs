@@ -1,4 +1,5 @@
 #![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
+mod neural;
 use std::ffi::CString;
 use std::os::raw::{c_char, c_float, c_int, c_uint, c_void};
 use std::path::{Path, PathBuf};
@@ -14,7 +15,7 @@ enum AudioCommand {
 struct AudioState { sender: mpsc::Sender<AudioCommand> }
 
 fn audio_worker(receiver: mpsc::Receiver<AudioCommand>) {
-    let mut streams: Option<(cpal::Stream, cpal::Stream)> = None;
+    let mut streams: Option<AudioStreams> = None;
     for command in receiver {
         match command {
             AudioCommand::Start { path, effect, input, output, reply } => {
@@ -61,7 +62,15 @@ fn start_audio(state: tauri::State<'_, AudioState>, path: String, effect: String
     receiver.recv().map_err(|e| e.to_string())?
 }
 
-fn create_audio_streams(path: String, effect: String, input: String, output: String) -> Result<(cpal::Stream, cpal::Stream), String> {
+struct AudioStreams {
+    _capture: cpal::Stream,
+    _playback: cpal::Stream,
+    _neural: Option<neural::NeuralProcess>,
+    _neural_thread: Option<std::thread::JoinHandle<()>>,
+    _neural_sender: Option<mpsc::SyncSender<Vec<f32>>>,
+}
+
+fn create_audio_streams(path: String, effect: String, input: String, output: String) -> Result<AudioStreams, String> {
     let host = cpal::default_host();
     let input_device = host.input_devices().map_err(|e| e.to_string())?
         .find(|d| d.name().ok().as_deref() == Some(&input)).ok_or("Input device not found")?;
@@ -75,39 +84,54 @@ fn create_audio_streams(path: String, effect: String, input: String, output: Str
     if input_config.sample_rate().0 != 48000 || output_config.sample_rate().0 != 48000 {
         return Err("This preview requires both devices to use 48 kHz".into());
     }
-    let library_path = resolve_library(path)?;
-    let assets = effect_assets(&effect, &library_path)?;
-    let asset_paths: Vec<*const c_char> = assets.iter().map(|asset| asset.as_ptr()).collect();
-    let effect = CString::new(effect).map_err(|e| e.to_string())?;
-    let library = unsafe { Library::new(&library_path).map_err(|e| e.to_string())? };
-    type Create = unsafe extern "C" fn(*const c_char, *const *const c_char, c_uint) -> *mut c_void;
-    type Process = unsafe extern "C" fn(*mut c_void, *mut c_float, c_uint) -> c_int;
-    type Destroy = unsafe extern "C" fn(*mut c_void);
-    let create: Create = unsafe { *library.get::<Create>(b"flamingo_create\0").map_err(|e| e.to_string())? };
-    let process: Process = unsafe { *library.get::<Process>(b"flamingo_process\0").map_err(|e| e.to_string())? };
-    let destroy: Destroy = unsafe { *library.get::<Destroy>(b"flamingo_destroy\0").map_err(|e| e.to_string())? };
-    let session = unsafe { create(effect.as_ptr(), asset_paths.as_ptr(), asset_paths.len() as c_uint) };
-    if session.is_null() { return Err("Could not initialize DSP effect with bundled assets".into()); }
-    // Keep the loaded DLL and session alive for the lifetime of the capture stream.
-    struct Engine { session: *mut c_void, process: Process, destroy: Destroy, _library: Library }
-    unsafe impl Send for Engine {}
-    impl Drop for Engine { fn drop(&mut self) { unsafe { (self.destroy)(self.session) }; } }
-    let engine = Arc::new(Mutex::new(Engine {session, process, destroy, _library: library}));
     let queue = Arc::new(Mutex::new(VecDeque::<f32>::with_capacity(48000)));
+    let neural_enabled = neural::is_neural(&effect);
+    let (neural_process, neural_thread, neural_sender, capture_engine) = if neural_enabled {
+        let root = resolve_library(path.clone())?.parent().ok_or("Executable directory missing")?.to_path_buf();
+        let (sender, receiver) = mpsc::sync_channel::<Vec<f32>>(2);
+        let (process, thread) = neural::launch(&root, &effect, queue.clone(), receiver)?;
+        (Some(process), Some(thread), Some(sender), None)
+    } else {
+        let library_path = resolve_library(path)?;
+        let assets = effect_assets(&effect, &library_path)?;
+        let asset_paths: Vec<*const c_char> = assets.iter().map(|asset| asset.as_ptr()).collect();
+        let effect = CString::new(effect).map_err(|e| e.to_string())?;
+        let library = unsafe { Library::new(&library_path).map_err(|e| e.to_string())? };
+        type Create = unsafe extern "C" fn(*const c_char, *const *const c_char, c_uint) -> *mut c_void;
+        type Process = unsafe extern "C" fn(*mut c_void, *mut c_float, c_uint) -> c_int;
+        type Destroy = unsafe extern "C" fn(*mut c_void);
+        let create: Create = unsafe { *library.get::<Create>(b"flamingo_create\0").map_err(|e| e.to_string())? };
+        let process: Process = unsafe { *library.get::<Process>(b"flamingo_process\0").map_err(|e| e.to_string())? };
+        let destroy: Destroy = unsafe { *library.get::<Destroy>(b"flamingo_destroy\0").map_err(|e| e.to_string())? };
+        let session = unsafe { create(effect.as_ptr(), asset_paths.as_ptr(), asset_paths.len() as c_uint) };
+        if session.is_null() { return Err("Could not initialize DSP effect with bundled assets".into()); }
+        struct Engine { session: *mut c_void, process: Process, destroy: Destroy, _library: Library }
+        unsafe impl Send for Engine {}
+        impl Drop for Engine { fn drop(&mut self) { unsafe { (self.destroy)(self.session) }; } }
+        (None, None, None, Some(Arc::new(Mutex::new(Engine {session, process, destroy, _library: library}))))
+    };
     let channels_in = input_config.channels() as usize;
     let channels_out = output_config.channels() as usize;
-    let mut pending = Vec::<f32>::with_capacity(480);
+    let mut pending = Vec::<f32>::with_capacity(if neural_enabled {7680} else {480});
+    let chunk_size = if neural_enabled {7680} else {480};
+    let capture_sender = neural_sender.clone();
     let capture_queue = queue.clone();
-    let capture_engine = engine.clone();
     let capture = input_device.build_input_stream(&input_config.into(), move |data: &[f32], _| {
         for frame in data.chunks(channels_in) {
             let mono = frame.iter().copied().sum::<f32>() / channels_in as f32;
             pending.push(mono);
-            if pending.len() == 480 {
-                if let Ok(engine) = capture_engine.lock() {
-                    let code = unsafe { (engine.process)(engine.session, pending.as_mut_ptr(), 480) };
-                    if code != 0 { pending.fill(0.0); }
-                } else { pending.fill(0.0); }
+            if pending.len() == chunk_size {
+                if let Some(sender) = &capture_sender {
+                    let _ = sender.try_send(std::mem::take(&mut pending));
+                    pending = Vec::with_capacity(chunk_size);
+                    continue;
+                }
+                if let Some(engine) = &capture_engine {
+                    if let Ok(engine) = engine.lock() {
+                        let code = unsafe { (engine.process)(engine.session, pending.as_mut_ptr(), 480) };
+                        if code != 0 { pending.fill(0.0); }
+                    } else { pending.fill(0.0); }
+                }
                 if let Ok(mut q) = capture_queue.lock() {
                     // Bound latency: discard oldest samples rather than growing indefinitely.
                     while q.len() > 4800 { q.pop_front(); }
@@ -127,7 +151,7 @@ fn create_audio_streams(path: String, effect: String, input: String, output: Str
     }, |error| eprintln!("Flamingo playback: {error}"), None).map_err(|e| e.to_string())?;
     playback.play().map_err(|e| e.to_string())?;
     capture.play().map_err(|e| e.to_string())?;
-    Ok((capture, playback))
+    Ok(AudioStreams { _capture: capture, _playback: playback, _neural: neural_process, _neural_thread: neural_thread, _neural_sender: neural_sender })
 }
 
 
