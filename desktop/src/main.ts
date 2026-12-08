@@ -32,3 +32,37 @@ for (const button of Array.from(document.querySelectorAll<HTMLButtonElement>("[d
     catch (error) { result.textContent = String(error); }
   };
 }
+
+type Devices = {inputs: string[]; outputs: string[]};
+const routing = document.querySelector<HTMLElement>(".notice")!;
+routing.innerHTML = `<h2>Live audio (Windows preview)</h2><p>Select a microphone and a playback destination. For a virtual microphone, select the VB-CABLE playback device (CABLE Input) and choose CABLE Output as the microphone in Discord.</p><div class="routing"><label>Microphone<select id="input-device"></select></label><label>Output / virtual cable<select id="output-device"></select></label></div><div class="inline"><button id="refresh-devices">Refresh devices</button><button id="start-audio">Start audio</button><button id="stop-audio">Stop audio</button></div><p id="audio-status" class="muted">Stopped. Select a DSP filter above.</p><p class="muted">This preview supports only 48 kHz float32 devices and DSP effects that need no external assets. Use headphones to avoid feedback.</p>`;
+const inputDevice = document.querySelector<HTMLSelectElement>("#input-device")!;
+const outputDevice = document.querySelector<HTMLSelectElement>("#output-device")!;
+const audioStatus = document.querySelector<HTMLElement>("#audio-status")!;
+let selectedEffect = "megaphone";
+for (const button of Array.from(document.querySelectorAll<HTMLButtonElement>("[data-effect]"))) {
+  button.addEventListener("click", () => { selectedEffect = button.dataset.effect!; });
+}
+async function refreshDevices() {
+  try {
+    const devices = await invoke<Devices>("audio_devices");
+    const fill = (element: HTMLSelectElement, values: string[]) => {
+      element.replaceChildren(...values.map(name => { const option = document.createElement("option"); option.value = name; option.textContent = name; return option; }));
+    };
+    fill(inputDevice, devices.inputs);
+    fill(outputDevice, devices.outputs);
+    audioStatus.textContent = "Devices loaded";
+  } catch (error) { audioStatus.textContent = String(error); }
+}
+document.querySelector<HTMLButtonElement>("#refresh-devices")!.onclick = refreshDevices;
+document.querySelector<HTMLButtonElement>("#start-audio")!.onclick = async () => {
+  try {
+    await invoke("start_audio", {path: library.value, effect: selectedEffect, input: inputDevice.value, output: outputDevice.value});
+    audioStatus.textContent = `Streaming ${selectedEffect} to ${outputDevice.value}`;
+  } catch (error) { audioStatus.textContent = String(error); }
+};
+document.querySelector<HTMLButtonElement>("#stop-audio")!.onclick = async () => {
+  try { await invoke("stop_audio"); audioStatus.textContent = "Stopped"; }
+  catch (error) { audioStatus.textContent = String(error); }
+};
+void refreshDevices();

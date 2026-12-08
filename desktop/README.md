@@ -24,7 +24,7 @@ Enter the absolute path to the built `libflamingo.so`, `libflamingo.dylib`, or `
 
 ## Status and next steps
 
-This is an **engine integration preview**, not a functional system voice changer yet. Microphone device enumeration, live capture, ring buffers, audio monitoring, virtual microphone routing (PipeWire / VB-CABLE / BlackHole), neural backend support, and packaging are not implemented. No claim is made that Rust/Tauri builds have passed in this environment.
+This is an **engine integration preview**, not a functional system voice changer yet. Windows device enumeration and a basic live capture/processing/output path are implemented but untested on physical hardware. Format conversion, direct virtual driver creation, neural backend support, macOS capture and packaging are not implemented. No claim is made that Rust/Tauri builds have passed in this environment.
 
 ## Linux live audio bridge (experimental)
 
@@ -39,3 +39,9 @@ build/desktop/flamingo-pipewire megaphone --input SOURCE_NODE --output SINK_NODE
 Find device names with `pactl list short sources` and `pactl list short sinks`. The output can target a virtual sink (for example a user-created PipeWire null sink); its monitor source can then be selected as the microphone in another application. **Do not select the same physical output as the input monitor**, as this creates feedback. `--bypass` copies the microphone unchanged for routing tests. Effects requiring binary tables need repeated `--asset PATH` arguments in their expected order. Use Ctrl+C to stop.
 
 This is a proof-of-concept synchronous pipe bridge, not yet a low-latency production audio driver. PipeWire must be installed and running. macOS and Windows routing adapters are future work.
+
+## Windows preview (Cassandra)
+
+The Windows desktop preview uses CPAL (WASAPI) to capture the selected microphone, process 480-sample PCM blocks through the C++ DLL, and play them to a selected output device. For virtual microphone routing, install VB-CABLE, choose **CABLE Input** as the Flamingo output, and choose **CABLE Output** as the input in Discord. The Windows preview requires 48 kHz float32 input/output device configurations; other formats and sample rates are not converted yet. Some DSP effects require assets; **Megaphone** is the recommended first test. The app expects the absolute path to `flamingo.dll` from the Windows native release ZIP (extract the entire ZIP so its dependencies remain alongside the DLL).
+
+GitHub Actions workflow [Windows Desktop Preview](../.github/workflows/desktop-windows.yml) compiles the desktop executable on a Windows runner. The resulting `.exe` is a CI artifact, not a signed installer. The Windows audio path has not yet been tested on physical hardware. Keep your headset connected and avoid routing output back into the capture source.

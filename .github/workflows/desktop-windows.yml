@@ -1,0 +1,30 @@
+name: Windows Desktop Preview
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'desktop/**'
+      - '.github/workflows/desktop-windows.yml'
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.14.0'
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install dependencies
+        working-directory: desktop
+        run: npm ci
+      - name: Build Windows desktop
+        working-directory: desktop
+        run: npm run tauri build -- --no-bundle
+      - uses: actions/upload-artifact@v4
+        with:
+          name: flamingo-desktop-windows-preview
+          path: desktop/src-tauri/target/release/flamingo-desktop.exe
+          if-no-files-found: error
