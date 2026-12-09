@@ -78,7 +78,7 @@ Flamingo is a **source userplugin**, not a standalone Discord extension. You nee
 
 ## Downloads and source
 
-- [Flamingo v1.0.0 release](https://github.com/fox3000foxy/Flamingo/releases/tag/v1.0.0) - native binaries, WASM and checksums.
+- [Flamingo v1.0.1 release](https://github.com/fox3000foxy/Flamingo/releases/tag/v1.0.1) - native binaries, WASM and checksums.
 - [`integrations/vencord/`](integrations/vencord/) - Vencord userplugin source.
 - [`engine/`](engine/) - C++ audio engine and [`engine/api/flamingo.h`](engine/api/flamingo.h) C API.
 - [`web/`](web/) - browser/WASM experiments.
