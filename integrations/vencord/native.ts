@@ -5,7 +5,7 @@ import { spawn, ChildProcessWithoutNullStreams } from "node:child_process";
 import { appendFileSync } from "node:fs";
 import { join } from "node:path";
 import { existsSync } from "node:fs";
-const { install, installModels, installAuxiliary } = require("./download.cjs");
+const { install, installAuxiliary } = require("./download.cjs");
 const { installMeanVC2 } = require("./meanvc2-install.cjs");
 type Backend = "native" | "meanvc2";
 type Result = {pcm: Float32Array; nativeMs: number};
@@ -47,7 +47,7 @@ async function startSession(event: IpcMainInvokeEvent, backend: Backend, threads
     const task = (async () => {
         const root = join(app.getPath("userData"), "flamingo");
         const runtime = backend === "native" ? await install(root) : undefined;
-        if (backend === "native") { await installModels(root); await installAuxiliary(root); }
+        if (backend === "native") { await installAuxiliary(root); }
         const customInstall = backend === "meanvc2" && !process.env.FLAMINGO_MEANVC2_DIR ? await installMeanVC2(root) : undefined;
         if (generation !== session.generation || event.sender.isDestroyed()) throw Error("Startup cancelled");
         return new Promise<boolean>((resolve, reject) => {
