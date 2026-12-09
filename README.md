@@ -61,7 +61,7 @@ Flamingo is a **source userplugin**, not a standalone Discord extension. You nee
    ```
 
    Follow the [official Vencord installation instructions](https://docs.vencord.dev/installing/) to inject the locally built version into Discord. Restart Discord completely.
-5. In **Discord Settings > Vencord > Plugins**, enable **Flamingo**. Open its settings, enable **Use WebRTC** if not already enabled, and restart Discord after changing this setting.
+5. In **Discord Settings > Vencord > Plugins**, enable **Flamingo**. WebRTC is selected automatically; restart Discord completely after enabling the plugin.
 6. Join a voice channel, open the microphone context menu, and choose a voice filter. Remove the filter to return to your unmodified voice.
 
 **First launch:** Flamingo downloads the appropriate native runtime and, when needed, the MeanVC2 assets and Python dependencies. The initial setup may take several minutes and requires an internet connection. Subsequent launches reuse installed assets. The two backends may use additional RAM while resident.
@@ -70,11 +70,7 @@ Flamingo is a **source userplugin**, not a standalone Discord extension. You nee
 
 ## Configuration
 
-| Setting | Purpose |
-| --- | --- |
-| Use WebRTC | Enables the browser WebRTC media engine used by Flamingo for microphone, camera and screen sharing. Requires a full Discord restart. |
-| Backend | MeanVC2 (default) for supported neural voices, or the original native port. DSP filters use the native backend. |
-| Threads | Configures native processing threads (1-8). |
+WebRTC is selected automatically. DSP effects use the native Flamingo engine, while the seven neural voices use the MeanVC2 backend. No experimental backend, thread-count, or WebRTC toggle is exposed in plugin settings.
 
 ## Downloads and source
 
