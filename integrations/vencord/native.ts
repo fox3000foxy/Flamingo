@@ -18,6 +18,7 @@ const sessions: Record<Backend, Session> = {
 let owner: number | undefined;
 let selectedBackend: Backend = "meanvc2";
 let selectedThreads = 2;
+const processingTails: Record<Backend, Promise<void>> = {native: Promise.resolve(), meanvc2: Promise.resolve()};
 const neuralVoices = new Set(["skye", "harper", "sebastien", "axel", "quinn", "justus", "solara"]);
 const effects = ["skye","cave","megaphone","space_bunny","robot","deepfried","villain","ghost","tunes","harper","sebastien","axel","quinn","justus","solara"];
 
@@ -130,6 +131,11 @@ export async function processAudio(event: IpcMainInvokeEvent, pcm: Float32Array,
     if (!(pcm instanceof Float32Array) || pcm.length < 480 || pcm.length > 7680 || pcm.length % 480) throw Error("Expected 1-16 blocks of 480 float32 samples");
     if (owner !== event.sender.id) throw Error("Initialize Flamingo first");
     const backend: Backend = selectedBackend === "meanvc2" && neuralVoices.has(effect) ? "meanvc2" : "native";
+    const previous = processingTails[backend];
+    let release!: () => void;
+    processingTails[backend] = new Promise<void>(resolve => { release = resolve; });
+    await previous.catch(() => {});
+    try {
     const session = sessions[backend];
     await startSession(event, backend, backend === "meanvc2" ? 1 : selectedThreads);
     if (!session.child || owner !== event.sender.id || session.pending) throw Error("Flamingo unavailable or busy");
@@ -138,9 +144,10 @@ export async function processAudio(event: IpcMainInvokeEvent, pcm: Float32Array,
     const frame = Buffer.alloc(4 + pcm.byteLength);
     frame.writeUInt32LE(pcm.length | (id << 24));
     Buffer.from(pcm.buffer, pcm.byteOffset, pcm.byteLength).copy(frame, 4);
-    return new Promise<Result>((resolve, reject) => {
+    return await new Promise<Result>((resolve, reject) => {
         session.pending = {count: pcm.length, resolve, reject, timer: setTimeout(() => shutdownSession(session, Error("Flamingo audio timeout")), 15000)};
         session.child!.stdin.write(frame, error => { if (error) shutdownSession(session, error); });
     });
+    } finally { release(); }
 }
 export function stopEngine(event: IpcMainInvokeEvent) { if (owner === event.sender.id) shutdown(); }

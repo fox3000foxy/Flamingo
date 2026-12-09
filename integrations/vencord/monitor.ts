@@ -1,4 +1,5 @@
 import { PluginNative } from "@utils/types";
+import { getUnfilteredMicrophone } from "./outgoing";
 const native = () => VencordNative.pluginHelpers.Flamingo as PluginNative<typeof import("./native")>;
 let generation = 0;
 let cleanup: (() => void) | undefined;
@@ -27,7 +28,7 @@ export async function startMonitor(effect: string, onStopped: (error?: string) =
         if (token !== generation) throw Error("Playback cancelled");
         await native().initialize();
         if (token !== generation) throw Error("Playback cancelled");
-        stream = await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+        stream = await getUnfilteredMicrophone({audio:{channelCount:1,echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
         if (token !== generation) { stream.getTracks().forEach(t=>t.stop()); throw Error("Playback cancelled"); }
         if (ctx.sampleRate !== 48000) throw Error("48 kHz audio context unavailable");
         const source = ctx.createMediaStreamSource(stream);

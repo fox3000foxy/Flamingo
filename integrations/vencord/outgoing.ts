@@ -10,6 +10,10 @@ let active = new Set<() => void>();
 let update = new Set<() => void>();
 let serial: Promise<unknown> = Promise.resolve();
 export function outgoingEnabled() { return !!installed; }
+export function getUnfilteredMicrophone(constraints: MediaStreamConstraints) {
+    const capture = original ?? navigator.mediaDevices.getUserMedia;
+    return capture.call(navigator.mediaDevices, constraints);
+}
 export function setOutgoingEffect(id: string | null) {
     effect = id && supported.has(id) ? id : null;
     for (const fn of update) fn();
