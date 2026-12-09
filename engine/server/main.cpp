@@ -18,10 +18,7 @@ int main(int argc,char** argv) {
  _setmode(_fileno(stdin),_O_BINARY); _setmode(_fileno(stdout),_O_BINARY);
 #endif
  auto root=std::filesystem::path(argv[1]);
- auto a=(root/"onnx").string(),b=(root/"vector_05.f32").string(),c=(root/"resampler-tables.bin").string();
- const char* paths[]={a.c_str(),b.c_str(),c.c_str()};
- auto* session=flamingo_create("skye",paths,3);
- if(!session){std::fprintf(stderr,"Session initialization failed\n");return 3;}
+ // The native server handles DSP effects only. Neural voices use MeanVC2.
  std::fwrite("FLM1",1,4,stdout);std::fflush(stdout);
  std::array<float,7680> pcm{};
  flamingo_session* dsp=nullptr; unsigned last=0;
@@ -42,14 +39,9 @@ int main(int argc,char** argv) {
    if(effect==7)files.push_back((root/"dsp"/"tables.bin").string());
    if(effect==8)for(auto name:{"native-tables.bin","native-filter.bin"})files.push_back((root/"dsp"/name).string());
    std::vector<const char*> args;for(auto& file:files)args.push_back(file.c_str());
-   if(effect>=9){
-    const char* vectors[]={"vector_01.f32","vector_02.f32","vector_03.f32","vector_04.f32","vector_06.f32","vector_07.f32"};
-    auto embedding=(root/vectors[effect-9]).string();
-    const char* neuralPaths[]={a.c_str(),embedding.c_str(),c.c_str()};
-    dsp=flamingo_create(names[effect],neuralPaths,3);
-   } else if(effect)dsp=flamingo_create(names[effect],args.data(),args.size());
+   if(effect>0 && effect<9)dsp=flamingo_create(names[effect],args.data(),args.size());
   }
-  auto* active=effect?dsp:session; if(!active)break;
+  auto* active=dsp; if(!active)break;
   if(count>pcm.size() || count%480 || std::fread(pcm.data(),4,count,stdin)!=count)break;
   auto t=std::chrono::steady_clock::now();
   bool ok=true;
@@ -59,6 +51,5 @@ int main(int argc,char** argv) {
   if(std::fwrite(&count,4,1,stdout)!=1 || std::fwrite(&ms,4,1,stdout)!=1 || std::fwrite(pcm.data(),4,count,stdout)!=count || std::fflush(stdout)!=0)break;
  }
  flamingo_destroy(dsp);
- flamingo_destroy(session);
  return 0;
 }
