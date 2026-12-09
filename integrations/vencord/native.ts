@@ -71,7 +71,7 @@ async function startSession(event: IpcMainInvokeEvent, backend: Backend, threads
             }
             child.on("error", fail);
             child.stdin.on("error", fail);
-            child.on("exit", code => fail(Error("Flamingo server exited: " + code)));
+            child.on("exit", (code, signal) => fail(Error(`Flamingo ${backend} server exited: code=${code} signal=${signal}`)));
             child.stderr.on("data", data => {
                 console.error("Flamingo:", String(data));
                 try { appendFileSync(join(root, "profilage.log"), data); } catch { /* Optional profiling. */ }
@@ -138,7 +138,9 @@ export async function processAudio(event: IpcMainInvokeEvent, pcm: Float32Array,
     try {
     const session = sessions[backend];
     await startSession(event, backend, backend === "meanvc2" ? 1 : selectedThreads);
-    if (!session.child || owner !== event.sender.id || session.pending) throw Error("Flamingo unavailable or busy");
+    if (!session.child) throw Error(`Flamingo ${backend} process is not running after startup; check profilage.log and Discord console`);
+    if (owner !== event.sender.id) throw Error("Flamingo session ownership changed during startup");
+    if (session.pending) throw Error(`Flamingo ${backend} has an unexpected pending audio request`);
     const id = effects.indexOf(effect);
     if (id < 0) throw Error("Unsupported filter");
     const frame = Buffer.alloc(4 + pcm.byteLength);
